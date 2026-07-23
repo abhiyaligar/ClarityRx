@@ -57,10 +57,19 @@ async def process_copilot(
     next_action = final_state.get("suggested_next_action") or complaint.suggested_next_action
     risk = final_state.get("initial_risk_assessment") or complaint.initial_risk_assessment
 
-    if severity or next_action or risk:
-        complaint.severity = severity
-        complaint.suggested_next_action = next_action
-        complaint.initial_risk_assessment = risk
+    changed = False
+    for key, value in merged_form.items():
+        if hasattr(complaint, key) and value is not None:
+            if getattr(complaint, key) != value:
+                setattr(complaint, key, value)
+                changed = True
+    if severity and complaint.severity != severity:
+        complaint.severity = severity; changed = True
+    if next_action and complaint.suggested_next_action != next_action:
+        complaint.suggested_next_action = next_action; changed = True
+    if risk and complaint.initial_risk_assessment != risk:
+        complaint.initial_risk_assessment = risk; changed = True
+    if changed:
         await db.commit()
 
     return CopilotProcessResponse(

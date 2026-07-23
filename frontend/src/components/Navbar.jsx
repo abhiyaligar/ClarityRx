@@ -1,17 +1,19 @@
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import { LogOut, Shield } from "lucide-react";
-import { logout } from "../store/slices/authSlice";
+import { useNavigate, useLocation } from "react-router-dom";
+import { LogOut, Shield, FileText } from "lucide-react";
 
 export default function Navbar() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useSelector((s) => s.auth);
 
   const handleLogout = () => {
     dispatch(logout());
     navigate("/login", { replace: true });
   };
+
+  const isDashboard = location.pathname === "/dashboard";
 
   return (
     <nav className="border-b border-white/10 bg-white/5 backdrop-blur-xl">
@@ -26,8 +28,19 @@ export default function Navbar() {
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="text-right hidden sm:block">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => navigate(isDashboard ? "/complaints" : "/dashboard")}
+            className={`flex items-center gap-2 text-sm px-3 py-2 rounded-xl transition-all duration-200 ${
+              isDashboard
+                ? "text-slate-400 hover:text-white hover:bg-white/10"
+                : "text-indigo-400 bg-indigo-500/10 border border-indigo-500/20"
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span className="hidden sm:block">{isDashboard ? "Complaints" : "New Complaint"}</span>
+          </button>
+          <div className="text-right hidden sm:block ml-2">
             <p className="text-sm font-medium text-white truncate max-w-[180px]">{user?.full_name}</p>
             <p className="text-xs text-slate-400 truncate max-w-[180px]">{user?.email}</p>
           </div>
