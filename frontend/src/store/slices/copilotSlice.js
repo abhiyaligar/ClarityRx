@@ -101,6 +101,15 @@ const copilotSlice = createSlice({
         timestamp: Date.now(),
       });
     },
+    addAssistantMessage(state, action) {
+      messageIdCounter += 1;
+      state.messages.push({
+        id: messageIdCounter,
+        role: "assistant",
+        content: action.payload,
+        timestamp: Date.now(),
+      });
+    },
     clearCopilotError(state) {
       state.error = null;
     },
@@ -142,5 +151,5 @@ const copilotSlice = createSlice({
   },
 });
 
-export const { addUserMessage, clearCopilotError, resetCopilot } = copilotSlice.actions;
+export const { addUserMessage, addAssistantMessage, clearCopilotError, resetCopilot } = copilotSlice.actions;
 export default copilotSlice.reducer;

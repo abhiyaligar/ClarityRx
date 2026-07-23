@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Bot, Upload, Send, Loader2, Paperclip } from "lucide-react";
-import { processCopilot, addUserMessage } from "../store/slices/copilotSlice";
+import { processCopilot, addUserMessage, addAssistantMessage } from "../store/slices/copilotSlice";
 import { createComplaint } from "../store/slices/complaintSlice";
 import { complaintService } from "../services/complaintService";
 
@@ -17,11 +17,24 @@ export default function CopilotDrawer() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const GREETINGS = new Set(["hey", "hi", "hello", "what", "who", "how"]);
+
   const handleSend = async () => {
     const text = input.trim();
     if (!text || processing) return;
     setInput("");
     dispatch(addUserMessage(text));
+
+    const cleaned = text.toLowerCase().replace(/[?!.]/g, "").trim();
+    if (cleaned.length <= 4 || GREETINGS.has(cleaned.split(/\s+/)[0])) {
+      dispatch(
+        addAssistantMessage(
+          "Please provide complaint details such as product name, batch number, complaint source, and a description of the issue. I need specific information to extract and process the complaint."
+        )
+      );
+      return;
+    }
+
     let cid = currentId;
     if (!cid) {
       try {
@@ -34,7 +47,7 @@ export default function CopilotDrawer() {
         ).unwrap();
         cid = result.id;
       } catch {
-        dispatch(addUserMessage("Could not create complaint draft. Please save a draft first."));
+        dispatch(addAssistantMessage("Could not create complaint draft. Please save a draft first."));
         return;
       }
     }
