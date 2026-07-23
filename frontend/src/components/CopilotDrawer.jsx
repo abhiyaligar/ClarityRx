@@ -38,8 +38,8 @@ export default function CopilotDrawer() {
         return;
       }
     }
-    const isRawText = !text.match(
-      /(?:batch|correct|update|change|fix|edit|wrong|sorry|actually)/i
+    const isRawText = text.length > 100 || !text.match(
+      /^(?:update|change|fix|correct|edit|set|sorry|actually)\b/i
     );
     dispatch(
       processCopilot({
