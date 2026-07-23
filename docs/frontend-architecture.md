@@ -1,11 +1,11 @@
 # Frontend Architecture Specification
-## React + Redux Toolkit SPA & AIVOA Copilot UI Layout
+## React + Redux Toolkit SPA & ClarityRx UI Layout
 
 ---
 
 ## 1. Executive Summary
 
-The frontend architecture is a React 19 SPA (Vite) with Redux Toolkit state management and TailwindCSS v3 styling. The full vision is a split-screen **AIVOA Copilot** workspace, currently scoped to a working authentication system as the foundation.
+The frontend architecture is a React 19 SPA (Vite) with Redux Toolkit state management and TailwindCSS v3 styling. The full vision is a split-screen **ClarityRx** workspace, currently scoped to a working authentication system as the foundation.
 
 > **Current status:** Auth ✅, Complaint workspace ✅, LangGraph backend agent ✅. Copilot chat drawer integration is planned (Phase 6).
 
@@ -50,7 +50,7 @@ frontend/
 
 ```
 +-------------------------------------------------------------+---------------------------------------+
-|  Log Customer Complaint                                    |  🧪 AIVOA Copilot                     |
+|  Log Customer Complaint                                    |  🧪 ClarityRx                     |
 |  API & FDF Quality Assurance Module     [Pending Triage]   |  Drop complaint files or paste text   |
 +-------------------------------------------------------------+---------------------------------------+
 | 1. ORIGIN & CUSTOMER DETAILS                                |  +----------------------------------+ |

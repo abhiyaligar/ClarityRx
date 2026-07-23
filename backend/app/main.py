@@ -8,7 +8,7 @@ from app.api.v1.agent import router as agent_router
 
 app = FastAPI(
     title="Pharma AI Customer Complaint Management API",
-    description="Backend service for AIVOA Copilot powered by FastAPI, Alembic, Supabase PostgreSQL, and LangGraph",
+    description="Backend service for ClarityRx powered by FastAPI, Alembic, Supabase PostgreSQL, and LangGraph",
     version="1.0.0",
 )
 

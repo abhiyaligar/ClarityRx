@@ -55,7 +55,7 @@ export default function SignupPage() {
               </svg>
             </div>
             <h1 className="text-2xl font-bold text-white tracking-tight">Create Account</h1>
-            <p className="text-sm text-slate-400 mt-1">AIVOA Copilot · Pharma QMS Platform</p>
+            <p className="text-sm text-slate-400 mt-1">ClarityRx · Pharma QMS Platform</p>
           </div>
 
           {/* Error Alert */}
@@ -179,7 +179,7 @@ export default function SignupPage() {
         </div>
 
         <p className="text-center text-xs text-slate-600 mt-6">
-          Protected under 21 CFR Part 11 · AIVOA Copilot © 2026
+          Protected under 21 CFR Part 11 · ClarityRx © 2026
         </p>
       </div>
     </div>

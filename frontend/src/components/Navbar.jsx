@@ -22,7 +22,7 @@ export default function Navbar() {
           <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg">
             <Shield className="w-4 h-4 text-white" />
           </div>
-          <span className="text-white font-bold text-lg tracking-tight">AIVOA Copilot</span>
+          <span className="text-white font-bold text-lg tracking-tight">ClarityRx</span>
           <span className="hidden sm:block text-xs text-indigo-400 font-medium bg-indigo-500/10 border border-indigo-500/20 rounded-full px-2 py-0.5">
             Pharma QMS
           </span>
@@ -30,12 +30,11 @@ export default function Navbar() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => navigate(isDashboard ? "/complaints" : "/dashboard")}
-            className={`flex items-center gap-2 text-sm px-3 py-2 rounded-xl transition-all duration-200 ${
-              isDashboard
+            onClick={() => navigate(isDashboard ? "/complaints" : "/dashboard?new=1")}
+            className={`flex items-center gap-2 text-sm px-3 py-2 rounded-xl transition-all duration-200 ${isDashboard
                 ? "text-slate-400 hover:text-white hover:bg-white/10"
                 : "text-indigo-400 bg-indigo-500/10 border border-indigo-500/20"
-            }`}
+              }`}
           >
             <FileText className="w-4 h-4" />
             <span className="hidden sm:block">{isDashboard ? "Complaints" : "New Complaint"}</span>

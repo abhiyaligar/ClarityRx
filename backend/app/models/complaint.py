@@ -38,6 +38,9 @@ class Complaint(Base):
     severity: Mapped[str | None] = mapped_column(String(20), nullable=True)
     suggested_next_action: Mapped[str | None] = mapped_column(Text, nullable=True)
     initial_risk_assessment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uniqueness_hash: Mapped[str | None] = mapped_column(
+        String(64), unique=True, nullable=True, index=True
+    )
     status: Mapped[str] = mapped_column(
         String(30), nullable=False, default="PENDING_TRIAGE", index=True
     )

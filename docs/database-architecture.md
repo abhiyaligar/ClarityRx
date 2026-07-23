@@ -5,7 +5,7 @@
 
 ## 1. Executive Summary
 
-The database architecture hosted on **Supabase PostgreSQL** supports the **API & FDF Quality Assurance Module**, storing user accounts, structured complaint records, raw and OCR-extracted document text, conversational edit history from **AIVOA Copilot**, and 21 CFR Part 11 compliant audit logs.
+The database architecture hosted on **Supabase PostgreSQL** supports the **API & FDF Quality Assurance Module**, storing user accounts, structured complaint records, raw and OCR-extracted document text, conversational edit history from **ClarityRx**, and 21 CFR Part 11 compliant audit logs.
 
 > **Current status:** `users`, `complaints`, and `ocr_documents` tables are live via migrations `0001`–`0003`. Remaining tables (copilot_edit_history, ai_analyses, audit_logs) are planned.
 
@@ -43,6 +43,7 @@ erDiagram
         string severity "CRITICAL, MAJOR, MINOR"
         string suggested_next_action
         text initial_risk_assessment
+        string uniqueness_hash UK "SHA-256 dedup hash"
         string status "PENDING_TRIAGE, READY_TO_COMMIT, COMMITTED"
         timestamp created_at
         timestamp updated_at
@@ -123,6 +124,7 @@ CREATE TABLE complaints (
     severity VARCHAR(20) CHECK (severity IN ('CRITICAL', 'MAJOR', 'MINOR')),
     suggested_next_action TEXT,
     initial_risk_assessment TEXT,
+    uniqueness_hash VARCHAR(64) UNIQUE,
     status VARCHAR(30) NOT NULL DEFAULT 'PENDING_TRIAGE'
         CHECK (status IN ('PENDING_TRIAGE', 'READY_TO_COMMIT', 'COMMITTED')),
     created_by UUID REFERENCES users(id) ON DELETE RESTRICT,
@@ -133,6 +135,7 @@ CREATE TABLE complaints (
 CREATE INDEX idx_complaints_number ON complaints(complaint_number);
 CREATE INDEX idx_complaints_batch ON complaints(batch_number);
 CREATE INDEX idx_complaints_status ON complaints(status);
+CREATE UNIQUE INDEX idx_complaints_uniqueness_hash ON complaints(uniqueness_hash);
 ```
 
 ### 3.2 `ocr_documents` Table
@@ -154,7 +157,7 @@ CREATE INDEX idx_ocr_complaint ON ocr_documents(complaint_id);
 ```
 
 ### 3.3 `copilot_edit_history` Table
-Tracks conversational edits made via AIVOA Copilot.
+Tracks conversational edits made via ClarityRx.
 
 ```sql
 CREATE TABLE copilot_edit_history (
@@ -181,6 +184,7 @@ CREATE INDEX idx_copilot_edit_complaint ON copilot_edit_history(complaint_id);
 | `0001_create_users_table.py` | ✅ Applied | Creates `users` table (UUID PK, full_name, email, hashed_password, is_active, timestamps) |
 | `ea21c5614c13_create_complaints_table.py` | ✅ Applied | Creates `complaints` table with all API/FDF QA fields, FK to users, auto complaint_number |
 | `81166ec4f443_create_ocr_documents_table.py` | ✅ Applied | Creates `ocr_documents` table with FK to complaints, stores extracted text and metadata |
+| `962682d69514_add_uniqueness_hash_to_complaints.py` | ✅ Applied | Adds `uniqueness_hash VARCHAR(64) UNIQUE` column for SHA-256 dedup across POST/PATCH/copilot |
 | `0004_add_copilot_and_audit_tables.py` | 🔜 Planned | Creates `copilot_edit_history`, `ai_analyses`, `audit_logs` tables |
 
 ### Migration Strategy

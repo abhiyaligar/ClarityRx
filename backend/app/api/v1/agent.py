@@ -1,9 +1,13 @@
+from datetime import date as date_type
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.graph import agent_graph
 from app.api.v1.auth import get_current_user
+from app.core.hash import compute_uniqueness_hash
 from app.db.session import get_db
 from app.models.complaint import Complaint
 from app.models.user import User
@@ -57,9 +61,19 @@ async def process_copilot(
     next_action = final_state.get("suggested_next_action") or complaint.suggested_next_action
     risk = final_state.get("initial_risk_assessment") or complaint.initial_risk_assessment
 
+    DATE_FIELDS = {"manufacturing_date", "expiry_date"}
+
+    def coerce(key: str, value: Any) -> Any:
+        if key in DATE_FIELDS and isinstance(value, str):
+            parts = value.split("-")
+            if len(parts) == 3:
+                return date_type(int(parts[0]), int(parts[1]), int(parts[2]))
+        return value
+
     changed = False
     for key, value in merged_form.items():
         if hasattr(complaint, key) and value is not None:
+            value = coerce(key, value)
             if getattr(complaint, key) != value:
                 setattr(complaint, key, value)
                 changed = True
@@ -69,6 +83,33 @@ async def process_copilot(
         complaint.suggested_next_action = next_action; changed = True
     if risk and complaint.initial_risk_assessment != risk:
         complaint.initial_risk_assessment = risk; changed = True
+    if (final_state.get("extracted_entities") or final_state.get("edit_delta")) and complaint.status == "PENDING_TRIAGE":
+        complaint.status = "READY_TO_COMMIT"; changed = True
+
+    HASH_FIELDS = {"customer_name", "complaint_source", "product_name", "batch_number", "affected_quantity", "manufacturing_date", "expiry_date"}
+    if changed and HASH_FIELDS & set(merged_form.keys()):
+        new_hash = compute_uniqueness_hash(
+            customer_name=complaint.customer_name,
+            complaint_source=complaint.complaint_source,
+            product_name=complaint.product_name,
+            batch_number=complaint.batch_number,
+            affected_quantity=complaint.affected_quantity,
+            manufacturing_date=complaint.manufacturing_date,
+            expiry_date=complaint.expiry_date,
+        )
+        dup = await db.execute(
+            select(Complaint).where(
+                Complaint.uniqueness_hash == new_hash,
+                Complaint.id != complaint.id,
+            )
+        )
+        if dup.scalar_one_or_none():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A complaint with matching fields already exists.",
+            )
+        complaint.uniqueness_hash = new_hash
+
     if changed:
         await db.commit()
 

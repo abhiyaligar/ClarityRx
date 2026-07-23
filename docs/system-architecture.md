@@ -5,7 +5,7 @@
 
 ## 1. Overview
 
-The **Pharma AI Complaint Management System** features a split-screen workspace integrating a structured **API & FDF Quality Assurance Form** with an interactive **AIVOA Copilot** powered by **LangGraph**, **FastAPI**, **Supabase PostgreSQL**, **Alembic**, and **Groq Cloud** (`llama-3.3-70b-versatile` & `gemma2-9b-it`).
+The **Pharma AI Complaint Management System** features a split-screen workspace integrating a structured **API & FDF Quality Assurance Form** with an interactive **ClarityRx** powered by **LangGraph**, **FastAPI**, **Supabase PostgreSQL**, **Alembic**, and **Groq Cloud** (`llama-3.3-70b-versatile` & `gemma2-9b-it`).
 
 The architecture includes an **Auth subsystem** (login/signup/JWT), a **Simple OCR Pipeline** for PDF/Image complaint processing, and a **Conversational State Patching Loop** for real-time field edits via chat while preserving active form state.
 
@@ -20,7 +20,7 @@ graph TD
     subgraph Client Layer [Frontend - React + Redux Toolkit]
         UI_AUTH[Auth Pages\n- Login\n- Signup\n- JWT Persistence]
         UI_FORM[Log Customer Complaint Form\n- Product & Batch\n- Facility & NPM\n- Defect & Risk Assessment]
-        UI_COPILOT[AIVOA Copilot Chat Drawer\n- Text Paste & File Upload]
+        UI_COPILOT[ClarityRx Chat Drawer\n- Text Paste & File Upload]
         REDUX_STORE[Redux Store\n- Auth State\n- Active Form State\n- Edit History\n- Risk Matrix]
         PROTECTED[ProtectedRoute\n- Auth Guard]
 
@@ -79,7 +79,7 @@ graph TD
 ## 3. Detailed Processing Loops
 
 ### 3.1 Document OCR Ingestion Loop
-1. **Upload**: User drops PDF complaint report or image file into the AIVOA Copilot file area.
+1. **Upload**: User drops PDF complaint report or image file into the ClarityRx file area.
 2. **Extraction**: FastAPI routes document to `OCR Engine` (`pdfplumber` / `pytesseract`). Text is extracted clean of formatting artifacts.
 3. **Parsing**: Extracted text is fed to LangGraph `Entity Extraction Node` using Groq `gemma2-9b-it`.
 4. **Form Patch**: Extracted fields (Customer Name, Product Name, Strength, Lot #, Affected Quantity, Mfg/Expiry Dates, Site Block, Defect Description) populate Redux store and update UI fields automatically.

@@ -5,7 +5,7 @@
 
 ## 1. Executive Summary
 
-The **FastAPI** backend service supports the **AIVOA Copilot** workflow, providing asynchronous endpoints for user authentication, OCR document extraction, conversational field patching via LangGraph, and full QMS ledger commitment with 21 CFR Part 11 audit trails.
+The **FastAPI** backend service supports the **ClarityRx** workflow, providing asynchronous endpoints for user authentication, OCR document extraction, conversational field patching via LangGraph, and full QMS ledger commitment with 21 CFR Part 11 audit trails.
 
 > **Current status:** Auth ✅, Complaint CRUD ✅, OCR ✅, LangGraph Agent Engine ✅. QMS ledger commit is planned.
 
@@ -40,7 +40,8 @@ backend/
 │   │   └── graph.py                    # Compiled StateGraph definition
 │   ├── core/
 │   │   ├── __init__.py
-│   │   └── security.py                 # JWT + bcrypt utilities
+│   │   ├── security.py                 # JWT + bcrypt utilities
+│   │   └── hash.py                     # SHA-256 uniqueness hash for dedup
 │   ├── db/
 │   │   ├── __init__.py
 │   │   ├── base.py                     # SQLAlchemy DeclarativeBase
@@ -85,11 +86,13 @@ backend/
 
 | Method | Endpoint Path | Description | Auth Required |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/complaints` | Create a new complaint draft (auto-generates complaint_number) | Bearer Token |
+| `POST` | `/api/v1/complaints` | Create a new complaint draft (auto-generates complaint_number); returns 409 if duplicate hash exists | Bearer Token |
 | `GET` | `/api/v1/complaints` | List complaints with pagination & status filter | Bearer Token |
 | `GET` | `/api/v1/complaints/{id}` | Get a single complaint by ID | Bearer Token |
-| `PATCH` | `/api/v1/complaints/{id}` | Update complaint fields (status, severity validated) | Bearer Token |
+| `PATCH` | `/api/v1/complaints/{id}` | Update complaint fields; recomputes uniqueness hash & returns 409 on collision | Bearer Token |
 | `DELETE` | `/api/v1/complaints/{id}` | Delete a complaint | Bearer Token |
+
+**Uniqueness Dedup (v1):** POST and PATCH compute a SHA-256 hash from (first-4 customer_name, first-2 complaint_source, first-5 product_name, batch_number, affected_quantity, manufacturing_date, expiry_date). If a collision is found (excluding self on PATCH), a 409 Conflict is returned. The hash is also recomputed inside `POST /api/v1/copilot/process` after entity extraction or edit delta is applied.
 
 ### 2.3 OCR & Document Ingestion (`/api/v1/ocr`) — ✅ Implemented
 

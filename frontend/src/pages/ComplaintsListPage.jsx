@@ -95,7 +95,7 @@ export default function ComplaintsListPage() {
             <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg">
               <Shield className="w-4 h-4 text-white" />
             </div>
-            <span className="text-white font-bold text-lg tracking-tight">AIVOA Copilot</span>
+            <span className="text-white font-bold text-lg tracking-tight">ClarityRx</span>
           </div>
           <div className="flex items-center gap-3">
             <button

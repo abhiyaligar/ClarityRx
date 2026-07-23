@@ -7,7 +7,7 @@
 
 In pharmaceutical manufacturing—specifically for **Active Pharmaceutical Ingredients (API)** and **Finished Dosage Forms (FDF)**—customer complaints range from minor packaging blemishes to critical drug quality defects, physical capsule discoloration, contamination, and life-threatening adverse events.
 
-This project delivers **AIVOA Copilot**, an **AI-Powered Customer Complaint Management System** tailored for pharmaceutical quality assurance. Featuring a split-screen workspace, the platform combines a structured **API & FDF Complaint Logging Form** with an interactive, conversational **LangGraph AI Copilot**.
+This project delivers **ClarityRx**, an **AI-Powered Customer Complaint Management System** tailored for pharmaceutical quality assurance. Featuring a split-screen workspace, the platform combines a structured **API & FDF Complaint Logging Form** with an interactive, conversational **LangGraph AI Copilot**.
 
 Key capabilities include:
 - **Simple OCR & Document Ingestion**: Upload PDF complaint reports or scanned customer emails for automatic text extraction.
@@ -20,7 +20,7 @@ Key capabilities include:
 
 The primary intake view consists of a split-screen workspace:
 - **Left Panel**: Structured **Log Customer Complaint** form with real-time status badges (`Pending Triage` $\rightarrow$ `Ready to Commit` $\rightarrow$ `Committed to QMS Ledger`).
-- **Right Panel**: **AIVOA Copilot** (Chat interface powered by LangGraph with file attachment / dropzone).
+- **Right Panel**: **ClarityRx** (Chat interface powered by LangGraph with file attachment / dropzone).
 
 ### 2.1 Form Structure & Sections
 

@@ -86,7 +86,7 @@ export default function CopilotDrawer() {
           <Bot className="w-3.5 h-3.5 text-indigo-400" />
         </div>
         <div>
-          <span className="text-sm font-semibold text-slate-200">AIVOA Copilot</span>
+          <span className="text-sm font-semibold text-slate-200">ClarityRx</span>
           <p className="text-[10px] text-slate-500">AI-Powered Assistant</p>
         </div>
       </div>
@@ -95,16 +95,14 @@ export default function CopilotDrawer() {
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex items-start gap-3 ${
-              msg.role === "user" ? "flex-row-reverse" : ""
-            }`}
+            className={`flex items-start gap-3 ${msg.role === "user" ? "flex-row-reverse" : ""
+              }`}
           >
             <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                msg.role === "user"
+              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${msg.role === "user"
                   ? "bg-emerald-500/20 border border-emerald-500/30"
                   : "bg-indigo-500/20 border border-indigo-500/30"
-              }`}
+                }`}
             >
               {msg.role === "user" ? (
                 <span className="text-xs font-bold text-emerald-400">U</span>
@@ -113,11 +111,10 @@ export default function CopilotDrawer() {
               )}
             </div>
             <div
-              className={`rounded-xl px-4 py-3 max-w-[85%] text-sm leading-relaxed ${
-                msg.role === "user"
+              className={`rounded-xl px-4 py-3 max-w-[85%] text-sm leading-relaxed ${msg.role === "user"
                   ? "bg-indigo-600/20 border border-indigo-500/30 text-slate-200"
                   : "bg-white/5 border border-white/10 text-slate-300"
-              }`}
+                }`}
             >
               {msg.content}
             </div>

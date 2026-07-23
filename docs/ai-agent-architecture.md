@@ -5,7 +5,7 @@
 
 ## 1. Executive Summary
 
-The **LangGraph AI Agent Subsystem** powers **AIVOA Copilot**. It handles document OCR text ingestion, initial entity extraction, risk triage, and **conversational state editing** via a compiled `StateGraph`.
+The **LangGraph AI Agent Subsystem** powers **ClarityRx**. It handles document OCR text ingestion, initial entity extraction, risk triage, and **conversational state editing** via a compiled `StateGraph`.
 
 When a user submits a natural language edit instruction (e.g., *"Sorry, the batch number is XYZ1234"*), LangGraph routes the message through the `copilot_edit_node`, which identifies the field delta, patches the active state while preserving all existing details, and re-evaluates risk metrics using Groq `llama-3.3-70b-versatile`.
 

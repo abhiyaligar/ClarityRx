@@ -79,6 +79,7 @@ class ComplaintResponse(BaseModel):
     suggested_next_action: Optional[str] = None
     initial_risk_assessment: Optional[str] = None
     status: str
+    uniqueness_hash: Optional[str] = None
     created_by: uuid.UUID
     created_at: datetime
     updated_at: datetime

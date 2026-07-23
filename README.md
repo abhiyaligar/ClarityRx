@@ -1,4 +1,4 @@
-# 🧪 AIVOA Copilot — AI-Powered Customer Complaint Management System
+# 🧪 ClarityRx — AI-Powered Customer Complaint Management System
 ### API & FDF Quality Assurance Module | Pharmaceutical Manufacturing
 
 [![Pharma GxP](https://img.shields.io/badge/Pharma-GMP%20%2F%2021%20CFR%20Part%2011-blue)](file:///c:/Users/91974/Desktop/Auto_complaint/docs/PRD.md)
@@ -14,7 +14,7 @@
 
 In pharmaceutical manufacturing—specifically for **Active Pharmaceutical Ingredients (API)** and **Finished Dosage Forms (FDF)**—customer complaints require rapid intake, precise defect classification, and compliant risk triage under **FDA 21 CFR Part 11**, **EU Annex 11**, and **GMP (Good Manufacturing Practice)** guidelines.
 
-**AIVOA Copilot** is a state-of-the-art AI-powered platform featuring a split-screen workspace that integrates a structured **Log Customer Complaint** intake form with an interactive, conversational **LangGraph AI Copilot**.
+**ClarityRx** is a state-of-the-art AI-powered platform featuring a split-screen workspace that integrates a structured **Log Customer Complaint** intake form with an interactive, conversational **LangGraph AI Copilot**.
 
 ---
 
@@ -100,7 +100,8 @@ Auto_complaint/
     │   └── versions/
     │       ├── 0001_create_users_table.py
     │       ├── ea21c5614c13_create_complaints_table.py
-    │       └── 81166ec4f443_create_ocr_documents_table.py
+    │       ├── 81166ec4f443_create_ocr_documents_table.py
+    │       └── 962682d69514_add_uniqueness_hash_to_complaints.py
     └── app/
         ├── __init__.py
         ├── main.py               # FastAPI application entrypoint
@@ -111,9 +112,10 @@ Auto_complaint/
         │       ├── auth.py       # Auth endpoints (signup, login, me)
         │       ├── complaints.py # Complaint CRUD endpoints
         │       └── ocr.py        # OCR document upload endpoint
-        ├── core/
-        │   ├── __init__.py
-        │   └── security.py       # JWT + bcrypt utilities
+    ├── core/
+    │   ├── __init__.py
+    │   ├── security.py       # JWT + bcrypt utilities
+    │   └── hash.py           # SHA-256 uniqueness hash for dedup
         ├── db/
         │   ├── __init__.py
         │   ├── base.py           # SQLAlchemy DeclarativeBase
