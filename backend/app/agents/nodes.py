@@ -35,20 +35,24 @@ async def extract_entities_node(state: dict[str, Any]) -> dict[str, Any]:
 
     system_prompt = f"""You are a Pharma QMS data extractor. Extract complaint details from the raw text below.
 
-Available fields:
+You MUST return a JSON object containing ALL of the following keys. Use null for any field you cannot determine.
+
+Keys and descriptions:
 {json.dumps(FORM_FIELD_DESCRIPTIONS, indent=2)}
 
-Raw text:
+Raw text to extract from:
 {raw_text}
 
 Rules:
-- Return ONLY a JSON object, no other text.
-- Use null for fields you cannot determine.
-- batch_number: copy EXACTLY as written — do not modify or guess.
-- complaint_source: infer from context ("Pharmacy" if a pharmacy/customer reports, "Hospital" if hospital, "Distributor" if distributor).
-- customer_name: extract the organization/entity that reported the complaint (e.g., "Apollo Pharmacy").
-- expiry_date: compute the date if given as relative (e.g., "5 days old as of YYYY-MM-DD" means expiry = YYYY-MM-DD - 5 days). Output as YYYY-MM-DD.
-- complaint_description: summarize the defect clearly."""
+- Include EVERY key from the list above in your JSON response — never skip a key.
+- batch_number: copy EXACTLY as written — do not modify or guess. Example: "AMX2204568"
+- complaint_source: infer from context ("Pharmacy" if a pharmacy or customer reports, "Hospital" if hospital, "Distributor" if distributor).
+- customer_name: extract the organization/entity that reported the complaint. Example: "Apollo Pharmacy"
+- product_name: extract the product name exactly. Example: "Newtel-H"
+- product_strength: extract the strength/dosage. Example: "500mg"
+- expiry_date: output as YYYY-MM-DD if a date is mentioned or can be computed.
+- complaint_description: summarize the defect clearly in 5-10 words.
+- Return ONLY the JSON object, no other text."""
 
     response = await groq_client.chat.completions.create(
         model=FAST_MODEL,
@@ -56,10 +60,16 @@ Rules:
         response_format={"type": "json_object"},
     )
 
+    raw_content = response.choices[0].message.content
     try:
-        entities = json.loads(response.choices[0].message.content)
+        entities = json.loads(raw_content)
     except (json.JSONDecodeError, AttributeError):
         entities = {}
+
+    for key in FIELD_KEYS:
+        val = entities.get(key)
+        if val in (None, "", "null", "None"):
+            entities[key] = None
 
     filtered = {k: v for k, v in entities.items() if k in FIELD_KEYS and v not in (None, "", "null")}
     return {"extracted_entities": filtered}
