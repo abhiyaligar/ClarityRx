@@ -7,7 +7,11 @@ export const createComplaint = createAsyncThunk(
     try {
       return await complaintService.create(data);
     } catch (err) {
-      return rejectWithValue(err.response?.data?.detail || "Failed to create complaint.");
+      const detail = err.response?.data?.detail;
+      const msg = Array.isArray(detail)
+        ? detail.map((d) => d.msg || String(d)).join("; ")
+        : detail || "Failed to create complaint.";
+      return rejectWithValue(msg);
     }
   }
 );
@@ -18,7 +22,11 @@ export const updateComplaint = createAsyncThunk(
     try {
       return await complaintService.update(id, data);
     } catch (err) {
-      return rejectWithValue(err.response?.data?.detail || "Failed to update complaint.");
+      const detail = err.response?.data?.detail;
+      const msg = Array.isArray(detail)
+        ? detail.map((d) => d.msg || String(d)).join("; ")
+        : detail || "Failed to update complaint.";
+      return rejectWithValue(msg);
     }
   }
 );
@@ -29,7 +37,11 @@ export const listComplaints = createAsyncThunk(
     try {
       return await complaintService.list(params);
     } catch (err) {
-      return rejectWithValue(err.response?.data?.detail || "Failed to fetch complaints.");
+      const detail = err.response?.data?.detail;
+      const msg = Array.isArray(detail)
+        ? detail.map((d) => d.msg || String(d)).join("; ")
+        : detail || "Failed to fetch complaints.";
+      return rejectWithValue(msg);
     }
   }
 );

@@ -35,17 +35,20 @@ async def extract_entities_node(state: dict[str, Any]) -> dict[str, Any]:
 
     system_prompt = f"""You are a Pharma QMS data extractor. Extract complaint details from the raw text below.
 
-Return ONLY a JSON object with these possible fields (use null for missing):
+Available fields:
 {json.dumps(FORM_FIELD_DESCRIPTIONS, indent=2)}
 
 Raw text:
 {raw_text}
 
 Rules:
-- Return ONLY the JSON object, no other text.
+- Return ONLY a JSON object, no other text.
 - Use null for fields you cannot determine.
-- Parse dates as YYYY-MM-DD if mentioned.
-- batch_number is critical — extract accurately."""
+- batch_number: copy EXACTLY as written — do not modify or guess.
+- complaint_source: infer from context ("Pharmacy" if a pharmacy/customer reports, "Hospital" if hospital, "Distributor" if distributor).
+- customer_name: extract the organization/entity that reported the complaint (e.g., "Apollo Pharmacy").
+- expiry_date: compute the date if given as relative (e.g., "5 days old as of YYYY-MM-DD" means expiry = YYYY-MM-DD - 5 days). Output as YYYY-MM-DD.
+- complaint_description: summarize the defect clearly."""
 
     response = await groq_client.chat.completions.create(
         model=FAST_MODEL,
@@ -58,7 +61,7 @@ Rules:
     except (json.JSONDecodeError, AttributeError):
         entities = {}
 
-    filtered = {k: v for k, v in entities.items() if k in FIELD_KEYS and v}
+    filtered = {k: v for k, v in entities.items() if k in FIELD_KEYS and v not in (None, "", "null")}
     return {"extracted_entities": filtered}
 
 
@@ -108,7 +111,7 @@ Do NOT include fields that remain unchanged."""
 
 
 async def risk_assessment_node(state: dict[str, Any]) -> dict[str, Any]:
-    form_data = state.get("form_data", {})
+    form_data = {**state.get("form_data", {}), **state.get("extracted_entities", {})}
 
     system_prompt = f"""You are a Pharma QA Risk Assessor. Analyze the complaint details and return a JSON with:
 
@@ -122,8 +125,8 @@ Complaint details:
 Return ONLY valid JSON with those three keys.
 
 Severity guidelines:
-- CRITICAL: Life-threatening, contamination, adverse event
-- MAJOR: Product defect, packaging failure, quantity discrepancy
+- CRITICAL: Life-threatening, adverse event, contamination suspected
+- MAJOR: Product defect (discoloration, packaging failure), quantity discrepancy
 - MINOR: Cosmetic issue, labeling ambiguity, minor documentation"""
 
     response = await groq_client.chat.completions.create(
