@@ -5,25 +5,78 @@
 
 ## 1. Executive Summary
 
-The **FastAPI** backend service is updated to support the **AIVOA Copilot** workflow, providing asynchronous endpoints for OCR document extraction, conversational field patching via LangGraph, and full QMS ledger commitment with 21 CFR Part 11 audit trails.
+The **FastAPI** backend service supports the **AIVOA Copilot** workflow, providing asynchronous endpoints for user authentication, OCR document extraction, conversational field patching via LangGraph, and full QMS ledger commitment with 21 CFR Part 11 audit trails.
+
+> **Current status:** Auth system (signup/login/JWT) is implemented. OCR, Copilot editing, and Complaint ledger endpoints are planned.
 
 ---
 
-## 2. Updated API Endpoint Specifications
+## 1.1 Current Backend Structure
 
-### 2.1 OCR & Document Ingestion (`/api/v1/ocr`)
+```
+backend/
+├── alembic/
+│   ├── env.py                          # Async Alembic environment
+│   ├── script.py.mako                  # Migration template
+│   └── versions/
+│       └── 0001_create_users_table.py  # Users table migration
+├── app/
+│   ├── __init__.py
+│   ├── main.py                         # FastAPI entrypoint, CORS, routers
+│   ├── config.py                       # Pydantic BaseSettings (.env loader)
+│   ├── api/
+│   │   └── v1/
+│   │       ├── __init__.py
+│   │       └── auth.py                 # Auth routes (signup, login, me)
+│   ├── core/
+│   │   ├── __init__.py
+│   │   └── security.py                 # JWT + bcrypt utilities
+│   ├── db/
+│   │   ├── __init__.py
+│   │   ├── base.py                     # SQLAlchemy DeclarativeBase
+│   │   └── session.py                  # Async engine + session factory
+│   ├── models/
+│   │   ├── __init__.py                 # Imports all models for Alembic
+│   │   └── user.py                     # User ORM model
+│   └── schemas/
+│       ├── __init__.py
+│       └── auth.py                     # Pydantic v2 auth schemas
+├── alembic.ini
+├── requirements.txt
+└── .env
+```
+
+---
+
+## 2. API Endpoint Specifications
+
+### 2.1 Authentication (`/api/v1/auth`) — ✅ Implemented
+
+| Method | Endpoint Path | Description | Auth Required |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/signup` | Register new user (full_name, email, password); returns JWT token | No |
+| `POST` | `/api/v1/auth/login` | Authenticate user by email + password; returns JWT token | No |
+| `GET` | `/api/v1/auth/me` | Get current authenticated user profile | Bearer Token |
+
+**Implementation details:**
+- Password hashing via `passlib[bcrypt]` (see `app/core/security.py`)
+- JWT access tokens with configurable expiry via `PyJWT` (default 60 min)
+- Bearer token extraction via `HTTPBearer` FastAPI dependency
+- Async DB lookups via SQLAlchemy 2.0 async sessions
+
+### 2.2 OCR & Document Ingestion (`/api/v1/ocr`) — 🔜 Planned
 
 | Method | Endpoint Path | Description | Payload / Query |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/ocr/process` | Upload PDF/Image, run simple OCR extraction, and parse initial entities | `multipart/form-data` (file) |
 
-### 2.2 Conversational Copilot Editing (`/api/v1/copilot`)
+### 2.3 Conversational Copilot Editing (`/api/v1/copilot`) — 🔜 Planned
 
 | Method | Endpoint Path | Description | Payload |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/copilot/edit` | Process user conversational edit prompt (e.g. *"Batch No is XYZ1234"*), patch state, and re-evaluate risk | `{ complaint_id, user_prompt, current_form_state }` |
 
-### 2.3 Complaint & QMS Ledger (`/api/v1/complaints`)
+### 2.4 Complaint & QMS Ledger (`/api/v1/complaints`) — 🔜 Planned
 
 | Method | Endpoint Path | Description | Access Scope |
 | :--- | :--- | :--- | :--- |

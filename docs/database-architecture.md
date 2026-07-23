@@ -5,7 +5,9 @@
 
 ## 1. Executive Summary
 
-The database architecture hosted on **Supabase PostgreSQL** is expanded to support the **API & FDF Quality Assurance Module**, storing structured complaint records, raw and OCR-extracted document text, conversational edit history from **AIVOA Copilot**, and 21 CFR Part 11 compliant audit logs.
+The database architecture hosted on **Supabase PostgreSQL** supports the **API & FDF Quality Assurance Module**, storing user accounts, structured complaint records, raw and OCR-extracted document text, conversational edit history from **AIVOA Copilot**, and 21 CFR Part 11 compliant audit logs.
+
+> **Current status:** `users` table is live via Alembic migration `0001`. Complaint-related tables are planned in future migrations.
 
 ---
 
@@ -172,6 +174,15 @@ CREATE INDEX idx_copilot_edit_complaint ON copilot_edit_history(complaint_id);
 
 ---
 
-## 4. Alembic Migration Setup
+## 4. Alembic Migration History
 
-Alembic will generate migration `0002_add_ocr_and_copilot_edit_tables.py` to add `ocr_documents`, `copilot_edit_history`, and the expanded API & FDF form columns.
+| Migration | Status | Description |
+| :--- | :--- | :--- |
+| `0001_create_users_table.py` | ✅ Applied | Creates `users` table (UUID PK, full_name, email, hashed_password, is_active, timestamps) |
+| `0002_add_ocr_and_copilot_edit_tables.py` | 🔜 Planned | Creates `ocr_documents`, `copilot_edit_history`, `ai_analyses`, `audit_logs` and expanded API & FDF form columns |
+
+### Migration Strategy
+
+- All migrations use async Alembic with `run_async_migrations()` in `env.py`
+- New models must be imported in `app/models/__init__.py` so Alembic autogenerate discovers them
+- Zero raw DDL — all schema changes are version-controlled via Alembic revisions

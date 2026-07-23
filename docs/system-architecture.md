@@ -7,30 +7,41 @@
 
 The **Pharma AI Complaint Management System** features a split-screen workspace integrating a structured **API & FDF Quality Assurance Form** with an interactive **AIVOA Copilot** powered by **LangGraph**, **FastAPI**, **Supabase PostgreSQL**, **Alembic**, and **Groq Cloud** (`llama-3.3-70b-versatile` & `gemma2-9b-it`).
 
-The architecture includes a **Simple OCR Pipeline** for PDF/Image complaint processing and a **Conversational State Patching Loop** for real-time field edits via chat while preserving active form state.
+The architecture includes an **Auth subsystem** (login/signup/JWT), a **Simple OCR Pipeline** for PDF/Image complaint processing, and a **Conversational State Patching Loop** for real-time field edits via chat while preserving active form state.
+
+> **Implementation status:** Auth subsystem ✅ implemented. OCR pipeline, Copilot editing, and QMS ledger 🔜 planned.
 
 ---
 
-## 2. Updated System Topology Diagram
+## 2. System Topology Diagram
 
 ```mermaid
 graph TD
     subgraph Client Layer [Frontend - React + Redux Toolkit]
+        UI_AUTH[Auth Pages\n- Login\n- Signup\n- JWT Persistence]
         UI_FORM[Log Customer Complaint Form\n- Product & Batch\n- Facility & NPM\n- Defect & Risk Assessment]
         UI_COPILOT[AIVOA Copilot Chat Drawer\n- Text Paste & File Upload]
-        REDUX_STORE[Redux Store\n- Active Form State\n- Edit History\n- Risk Matrix]
-        
+        REDUX_STORE[Redux Store\n- Auth State\n- Active Form State\n- Edit History\n- Risk Matrix]
+        PROTECTED[ProtectedRoute\n- Auth Guard]
+
+        UI_AUTH <--> REDUX_STORE
+        PROTECTED --> UI_FORM
+        PROTECTED --> UI_COPILOT
         UI_FORM <--> REDUX_STORE
         UI_COPILOT <--> REDUX_STORE
     end
 
     subgraph Backend Gateway [FastAPI Micro-Service]
         FASTAPI_ROUTER[FastAPI Gateway Router]
-        OCR_ENGINE[Simple OCR Engine\n- PyPDF2 / pdfplumber / Tesseract]
+        AUTH_SERVICE[Auth Service\n- JWT Sign / Verify\n- Password Hashing]
+        OCR_ENGINE[Simple OCR Engine\n- pdfplumber / Tesseract]
         AUDIT_MW[21 CFR Part 11 Audit Trail Interceptor]
         COMPLAINT_SERVICE[Complaint Ledger Service]
         AGENT_RUNNER[LangGraph Copilot Execution Service]
 
+        UI_AUTH -->|POST /auth/signup| AUTH_SERVICE
+        UI_AUTH -->|POST /auth/login| AUTH_SERVICE
+        AUTH_SERVICE -->|JWT Token| UI_AUTH
         UI_COPILOT -->|PDF / Image Upload| OCR_ENGINE
         OCR_ENGINE -->|Extracted Text| AGENT_RUNNER
         UI_COPILOT -->|Chat Edit Message| AGENT_RUNNER
@@ -52,9 +63,11 @@ graph TD
 
     subgraph Storage & Ledger [Supabase PostgreSQL & Storage]
         SUPABASE_DB[(Supabase PostgreSQL Database)]
+        SUPABASE_USERS[(users - Auth Table)]
         SUPABASE_FILES[(Supabase Storage - OCR Documents)]
         AUDIT_LEDGER[(audit_logs - Immutable 21 CFR Part 11)]
 
+        AUTH_SERVICE --> SUPABASE_USERS
         COMPLAINT_SERVICE --> SUPABASE_DB
         OCR_ENGINE --> SUPABASE_FILES
         AUDIT_MW --> AUDIT_LEDGER

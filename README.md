@@ -62,23 +62,57 @@ Auto_complaint/
 │   ├── backend-architecture.md  # FastAPI Endpoints, Middleware & OCR Services
 │   ├── frontend-architecture.md # React + Redux Architecture & Split-Screen UI
 │   └── ai-agent-architecture.md # LangGraph Graph Topology & Groq LLM Setup
-├── frontend/                     # React + Redux + Tailwind v3 Workspace
+├── frontend/                     # React 19 + Redux Toolkit + TailwindCSS v3
 │   ├── package.json
 │   ├── vite.config.js
 │   ├── tailwind.config.js
 │   ├── index.html
 │   └── src/
 │       ├── main.jsx
-│       ├── App.jsx
-│       └── index.css
+│       ├── App.jsx               # Router with react-router-dom v7
+│       ├── index.css
+│       ├── components/
+│       │   └── ProtectedRoute.jsx
+│       ├── pages/
+│       │   ├── LoginPage.jsx
+│       │   ├── SignupPage.jsx
+│       │   └── DashboardPage.jsx
+│       ├── services/
+│       │   ├── api.js             # Axios instance with JWT interceptor
+│       │   └── authService.js
+│       └── store/
+│           ├── index.js
+│           └── slices/
+│               └── authSlice.js
 └── backend/                      # FastAPI + Alembic Workspace
     ├── requirements.txt
     ├── alembic.ini
     ├── alembic/
-    │   └── env.py
+    │   ├── env.py
+    │   ├── script.py.mako
+    │   └── versions/
+    │       └── 0001_create_users_table.py
     └── app/
+        ├── __init__.py
         ├── main.py               # FastAPI application entrypoint
-        └── config.py             # Pydantic BaseSettings environment loader
+        ├── config.py             # Pydantic BaseSettings (.env loader)
+        ├── api/
+        │   └── v1/
+        │       ├── __init__.py
+        │       └── auth.py       # Auth endpoints (signup, login, me)
+        ├── core/
+        │   ├── __init__.py
+        │   └── security.py       # JWT + bcrypt utilities
+        ├── db/
+        │   ├── __init__.py
+        │   ├── base.py           # SQLAlchemy DeclarativeBase
+        │   └── session.py        # Async engine + session factory
+        ├── models/
+        │   ├── __init__.py
+        │   └── user.py           # User ORM model
+        └── schemas/
+            ├── __init__.py
+            └── auth.py           # Pydantic v2 auth schemas
 ```
 
 ---

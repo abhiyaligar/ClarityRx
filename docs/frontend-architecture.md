@@ -5,9 +5,37 @@
 
 ## 1. Executive Summary
 
-The frontend architecture implements the split-screen **AIVOA Copilot** workspace layout matching the **API & FDF Quality Assurance Module** specifications.
+The frontend architecture is a React 19 SPA (Vite) with Redux Toolkit state management and TailwindCSS v3 styling. The full vision is a split-screen **AIVOA Copilot** workspace, currently scoped to a working authentication system as the foundation.
 
-The left panel displays the structured **Log Customer Complaint** form divided into 4 clear field sections, an **AI Copilot Risk Assessment Card**, and a **Commit to QMS Ledger** action footer. The right drawer hosts the interactive **AIVOA Copilot** chat powered by LangGraph, enabling document dropzone uploads and natural language form editing.
+> **Current status:** Auth pages (Login, Signup, Dashboard) and Redux auth slice are implemented. The complaint workspace (split-screen form + copilot chat) is planned.
+
+---
+
+## 1.1 Current Frontend Structure
+
+```
+frontend/
+├── src/
+│   ├── main.jsx                          # App entry point
+│   ├── App.jsx                           # Router setup (react-router-dom v7)
+│   ├── index.css                         # Tailwind directives
+│   ├── components/
+│   │   └── ProtectedRoute.jsx            # Auth guard for /dashboard
+│   ├── pages/
+│   │   ├── LoginPage.jsx                 # Email/password login with glass-morphism UI
+│   │   ├── SignupPage.jsx                # Registration with password validation
+│   │   └── DashboardPage.jsx             # Post-auth landing (placeholder for workspace)
+│   ├── services/
+│   │   ├── api.js                        # Axios instance with JWT interceptor
+│   │   └── authService.js                # Auth API calls (login, signup, getMe)
+│   └── store/
+│       ├── index.js                      # Redux store (configureStore)
+│       └── slices/
+│           └── authSlice.js              # Auth state, thunks, localStorage persistence
+├── package.json
+├── vite.config.js
+└── tailwind.config.js
+```
 
 ---
 
