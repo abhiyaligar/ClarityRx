@@ -132,7 +132,7 @@ export default function LoginPage() {
 
           {/* Footer */}
           <p className="text-center text-sm text-slate-400 mt-6">
-            New to AIVOA?{" "}
+            New to ClarityRx?{" "}
             <Link to="/signup" className="text-indigo-400 hover:text-indigo-300 font-medium transition-colors">
               Create an account
             </Link>

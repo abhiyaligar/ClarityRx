@@ -1,6 +1,7 @@
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useLocation } from "react-router-dom";
 import { LogOut, Shield, FileText } from "lucide-react";
+import { logout } from "../store/slices/authSlice";
 
 export default function Navbar() {
   const dispatch = useDispatch();
