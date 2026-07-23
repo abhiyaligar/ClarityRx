@@ -9,6 +9,7 @@ groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
 
 FAST_MODEL = "llama-3.1-8b-instant"
 DEEP_MODEL = "llama-3.3-70b-versatile"
+EXTRACTION_MODEL = DEEP_MODEL
 
 FORM_FIELD_DESCRIPTIONS = {
     "complaint_source": "Complaint Source (Pharmacy, Hospital, Distributor, Direct Patient, Wholesaler)",
@@ -35,27 +36,31 @@ async def extract_entities_node(state: dict[str, Any]) -> dict[str, Any]:
 
     system_prompt = f"""You are a Pharma QMS data extractor. Extract complaint details from the raw text below.
 
-You MUST return a JSON object containing ALL of the following keys. Use null for any field you cannot determine.
+You MUST return a JSON object that has EXACTLY these 12 keys — no more, no less. Every key must be present. Use null for any field you cannot determine.
 
-Keys and descriptions:
+Keys: {json.dumps(list(FORM_FIELD_DESCRIPTIONS.keys()))}
+
+Field descriptions:
 {json.dumps(FORM_FIELD_DESCRIPTIONS, indent=2)}
 
-Raw text to extract from:
+Raw text:
 {raw_text}
 
 Rules:
-- Include EVERY key from the list above in your JSON response — never skip a key.
-- batch_number: copy EXACTLY as written — do not modify or guess. Example: "AMX2204568"
-- complaint_source: infer from context ("Pharmacy" if a pharmacy or customer reports, "Hospital" if hospital, "Distributor" if distributor).
-- customer_name: extract the organization/entity that reported the complaint. Example: "Apollo Pharmacy"
-- product_name: extract the product name exactly. Example: "Newtel-H"
-- product_strength: extract the strength/dosage. Example: "500mg"
-- expiry_date: output as YYYY-MM-DD if a date is mentioned or can be computed.
-- complaint_description: summarize the defect clearly in 5-10 words.
+- Output EXACTLY these 12 keys in your JSON: {json.dumps(list(FORM_FIELD_DESCRIPTIONS.keys()))}
+- Never skip a key. Never rename a key. Never add extra keys.
+- batch_number: copy verbatim from text. Example: "AMX2204568"
+- complaint_source: infer. "Pharmacy" if pharmacy or customer, "Hospital" if hospital, etc.
+- customer_name: the reporting entity. Example: "Apollo Pharmacy"
+- product_name: the product name. Example: "Newtel-H"
+- product_strength: the strength. Example: "500mg"
+- expiry_date: YYYY-MM-DD format if a date is mentioned or can be computed.
+- complaint_description: a 5-10 word summary of the defect.
+- Use null — not empty string, not "null" string — for missing values.
 - Return ONLY the JSON object, no other text."""
 
     response = await groq_client.chat.completions.create(
-        model=FAST_MODEL,
+        model=EXTRACTION_MODEL,
         messages=[{"role": "user", "content": system_prompt}],
         response_format={"type": "json_object"},
     )
