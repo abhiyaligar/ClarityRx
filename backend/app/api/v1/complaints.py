@@ -61,8 +61,9 @@ async def create_complaint(
 @router.get("", response_model=ComplaintListResponse)
 async def list_complaints(
     page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
+    page_size: int = Query(10, ge=1, le=100),
     status_filter: str | None = Query(None, alias="status"),
+    search: str | None = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -76,9 +77,26 @@ async def list_complaints(
             )
         query = query.where(Complaint.status == status_filter)
 
+    if search:
+        pattern = f"%{search}%"
+        query = query.where(
+            Complaint.complaint_number.ilike(pattern)
+            | Complaint.product_name.ilike(pattern)
+            | Complaint.batch_number.ilike(pattern)
+            | Complaint.customer_name.ilike(pattern)
+        )
+
     total_query = select(func.count()).select_from(Complaint)
     if status_filter:
         total_query = total_query.where(Complaint.status == status_filter)
+    if search:
+        pattern = f"%{search}%"
+        total_query = total_query.where(
+            Complaint.complaint_number.ilike(pattern)
+            | Complaint.product_name.ilike(pattern)
+            | Complaint.batch_number.ilike(pattern)
+            | Complaint.customer_name.ilike(pattern)
+        )
     total_result = await db.execute(total_query)
     total = total_result.scalar() or 0
 
