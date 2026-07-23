@@ -5,9 +5,13 @@
 
 ## 1. Executive Summary
 
-The **LangGraph AI Agent Subsystem** powers **AIVOA Copilot**. It handles document OCR text ingestion, initial entity extraction, risk triage, and **conversational state editing**.
+The **LangGraph AI Agent Subsystem** powers **AIVOA Copilot**. It handles document OCR text ingestion, initial entity extraction, risk triage, and **conversational state editing** via a compiled `StateGraph`.
 
-When a user submits a natural language edit instruction (e.g., *"Sorry, the batch number is XYZ1234"*), LangGraph routes the message through the `CopilotEditNode`, which identifies the field delta, patches the active state while preserving all existing details, and re-evaluates risk metrics using Groq `llama-3.3-70b-versatile`.
+When a user submits a natural language edit instruction (e.g., *"Sorry, the batch number is XYZ1234"*), LangGraph routes the message through the `copilot_edit_node`, which identifies the field delta, patches the active state while preserving all existing details, and re-evaluates risk metrics using Groq `llama-3.3-70b-versatile`.
+
+**Phase 5 is complete.** The agent engine is implemented in `app/agents/` and exposed via `POST /api/v1/copilot/process`. It uses:
+- `llama-3.1-8b-instant` (fast, previously `gemma2-9b-it`) for extraction & edit parsing
+- `llama-3.3-70b-versatile` for risk assessment & severity
 
 ---
 
@@ -18,8 +22,8 @@ graph TD
     START([Trigger Input]) --> DISPATCH{Input Type?}
     
     DISPATCH -->|File Upload / PDF| OCR_NODE[Node 0: OCRDocumentExtractorNode\nSimple OCR Text Extraction]
-    DISPATCH -->|Raw Text Ingest| EXTRACT_NODE[Node 1: ExtractEntitiesNode\nGroq gemma2-9b-it]
-    DISPATCH -->|Chat Edit Instruction| EDIT_NODE[Node 1b: CopilotEditNode\nGroq gemma2-9b-it]
+    DISPATCH -->|Raw Text Ingest| EXTRACT_NODE[Node 1: ExtractEntitiesNode\nGroq llama-3.1-8b-instant]
+    DISPATCH -->|Chat Edit Instruction| EDIT_NODE[Node 1b: CopilotEditNode\nGroq llama-3.1-8b-instant]
 
     OCR_NODE --> EXTRACT_NODE
     
@@ -33,55 +37,71 @@ graph TD
 
 ---
 
-## 3. `CopilotEditNode` & State Preservation Logic
+## 3. LangGraph Nodes & State (`app/agents/`)
 
-The `CopilotEditNode` isolates the target field changes from user chat prompts and merges them into the current state without wiping unmentioned fields.
+### 3.1 State Definition (`state.py`)
 
 ```python
-# app/agents/nodes.py
-from typing import Dict, Any
-from groq import AsyncGroq
-from app.config import settings
+# app/agents/state.py
+from typing import Any, Optional
+from typing_extensions import TypedDict
 
-groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
-
-async def copilot_edit_node(state: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    LangGraph node that processes natural language field corrections.
-    Example prompt: "Sorry, the batch number is XYZ1234"
-    """
-    user_prompt = state.get("latest_user_prompt", "")
-    current_form = state.get("form_data", {})
-    
-    system_prompt = f"""
-    You are an AI assistant for a Pharma QMS Complaint System.
-    Current Form State: {current_form}
-    User Correction Message: "{user_prompt}"
-    
-    Identify the specific form fields that need to be updated.
-    Return ONLY a JSON dictionary containing the updated keys and new values.
-    Example: {{"batchNumber": "XYZ1234"}}
-    Do NOT include fields that remain unchanged.
-    """
-    
-    response = await groq_client.chat.completions.create(
-        model="gemma2-9b-it",
-        messages=[{"role": "user", "content": system_prompt}],
-        response_format={"type": "json_object"}
-    )
-    
-    delta_json = response.choices[0].message.content
-    
-    # Merge delta into current form state while preserving all other keys
-    merged_form = {**current_form, **delta_json}
-    
-    # Return updated state dictionary to LangGraph engine
-    return {
-        "form_data": merged_form,
-        "last_updated_fields": list(delta_json.keys()),
-        "copilot_response": f"Updated batch details ({list(delta_json.keys())}) while keeping existing complaint information."
-    }
+class ComplaintAgentState(TypedDict):
+    complaint_id: str
+    raw_text: Optional[str]
+    user_prompt: Optional[str]
+    form_data: dict[str, Any]
+    extracted_entities: dict[str, Any]
+    edit_delta: dict[str, Any]
+    updated_fields: list[str]
+    severity: Optional[str]
+    suggested_next_action: Optional[str]
+    initial_risk_assessment: Optional[str]
+    copilot_response: Optional[str]
 ```
+
+### 3.2 Node Implementations (`nodes.py`)
+
+Three async nodes are defined:
+
+| Node | Model | Purpose |
+| :--- | :--- | :--- |
+| `extract_entities_node` | `llama-3.1-8b-instant` | Parse raw text into structured complaint fields (JSON) |
+| `copilot_edit_node` | `llama-3.1-8b-instant` | Interpret user edit prompt, return field delta |
+| `risk_assessment_node` | `llama-3.3-70b-versatile` | Assess severity (CRITICAL/MAJOR/MINOR), next action, risk narrative |
+
+### 3.3 Graph Definition (`graph.py`)
+
+```python
+# app/agents/graph.py
+from langgraph.graph import StateGraph, START, END
+from app.agents.state import ComplaintAgentState
+from app.agents.nodes import extract_entities_node, copilot_edit_node, risk_assessment_node
+
+def should_run_extract(state: ComplaintAgentState) -> str:
+    if not state.get("raw_text") and state.get("user_prompt"):
+        return "copilot_edit"
+    return "extract_entities"
+
+agent_graph = (
+    StateGraph(ComplaintAgentState)
+    .add_node("extract_entities", extract_entities_node)
+    .add_node("copilot_edit", copilot_edit_node)
+    .add_node("risk_assessment", risk_assessment_node)
+    .add_conditional_edges(START, should_run_extract, {
+        "extract_entities": "extract_entities",
+        "copilot_edit": "copilot_edit",
+    })
+    .add_edge("extract_entities", "risk_assessment")
+    .add_edge("copilot_edit", "risk_assessment")
+    .add_edge("risk_assessment", END)
+    .compile()
+)
+```
+
+### 3.4 API Endpoint (`agent.py`)
+
+The `POST /api/v1/copilot/process` endpoint receives the complaint ID, raw text or user prompt, loads the complaint from DB, invokes the LangGraph, and writes back severity/action/risk fields.
 
 ---
 
@@ -89,7 +109,7 @@ async def copilot_edit_node(state: Dict[str, Any]) -> Dict[str, Any]:
 
 | Workflow Stage | Primary LLM | Model Purpose | Latency Target |
 | :--- | :--- | :--- | :--- |
-| **OCR Entity Extraction** | `gemma2-9b-it` | Fast structured JSON extraction from complaint text | < 1.0 sec |
-| **Conversational Edit Parsing** | `gemma2-9b-it` | Intent parsing & field delta extraction | < 0.8 sec |
+| **OCR Entity Extraction** | `llama-3.1-8b-instant` | Fast structured JSON extraction from complaint text | < 1.0 sec |
+| **Conversational Edit Parsing** | `llama-3.1-8b-instant` | Intent parsing & field delta extraction | < 0.8 sec |
 | **Risk Assessment & Severity** | `llama-3.3-70b-versatile` | Deep domain reasoning, severity rating (`Critical`, `Major`, `Minor`), next action routing | < 2.5 sec |
 | **5-Why Root Cause & CAPA** | `llama-3.3-70b-versatile` | Historical complaint correlation & CAPA plan drafting | < 3.0 sec |

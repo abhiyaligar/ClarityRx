@@ -1,0 +1,73 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agents.graph import agent_graph
+from app.api.v1.auth import get_current_user
+from app.db.session import get_db
+from app.models.complaint import Complaint
+from app.models.user import User
+from app.schemas.agent import CopilotProcessRequest, CopilotProcessResponse
+
+router = APIRouter(prefix="/copilot", tags=["Copilot"])
+
+
+@router.post("/process", response_model=CopilotProcessResponse)
+async def process_copilot(
+    payload: CopilotProcessRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Complaint).where(Complaint.id == payload.complaint_id)
+    )
+    complaint = result.scalar_one_or_none()
+    if not complaint:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Complaint not found.",
+        )
+
+    current_form = payload.current_form_state or {}
+
+    initial_state = {
+        "raw_text": payload.raw_text,
+        "user_prompt": payload.user_prompt,
+        "form_data": current_form,
+        "extracted_entities": None,
+        "edit_delta": None,
+        "updated_fields": None,
+        "severity": None,
+        "suggested_next_action": None,
+        "initial_risk_assessment": None,
+        "copilot_response": None,
+    }
+
+    final_state = await agent_graph.ainvoke(initial_state)
+
+    merged_form = {**current_form}
+
+    if final_state.get("extracted_entities"):
+        merged_form.update(final_state["extracted_entities"])
+
+    if final_state.get("edit_delta"):
+        merged_form.update(final_state["edit_delta"])
+
+    severity = final_state.get("severity") or complaint.severity
+    next_action = final_state.get("suggested_next_action") or complaint.suggested_next_action
+    risk = final_state.get("initial_risk_assessment") or complaint.initial_risk_assessment
+
+    if severity or next_action or risk:
+        complaint.severity = severity
+        complaint.suggested_next_action = next_action
+        complaint.initial_risk_assessment = risk
+        await db.commit()
+
+    return CopilotProcessResponse(
+        updated_form_state=merged_form,
+        severity=severity,
+        suggested_next_action=next_action,
+        initial_risk_assessment=risk,
+        copilot_response=final_state.get("copilot_response"),
+        updated_fields=final_state.get("updated_fields") or list(final_state.get("extracted_entities", {}).keys() or []),
+    )

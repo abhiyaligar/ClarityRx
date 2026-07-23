@@ -1,0 +1,144 @@
+import json
+from typing import Any
+
+from groq import AsyncGroq
+
+from app.config import settings
+
+groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
+
+FAST_MODEL = "llama-3.1-8b-instant"
+DEEP_MODEL = "llama-3.3-70b-versatile"
+
+FORM_FIELD_DESCRIPTIONS = {
+    "complaint_source": "Complaint Source (Pharmacy, Hospital, Distributor, Direct Patient, Wholesaler)",
+    "customer_name": "Customer Name",
+    "product_name": "Product Name",
+    "product_strength": "Product Strength (e.g. 500 mg)",
+    "batch_number": "Batch / Lot Number",
+    "affected_quantity": "Affected Quantity (e.g. 12 capsules)",
+    "manufacturing_date": "Manufacturing Date (YYYY-MM-DD)",
+    "expiry_date": "Expiry Date (YYYY-MM-DD)",
+    "originating_site_block": "Originating Site Block (Manufacturing, Packaging, etc.)",
+    "impacted_npm": "Impacted Non-Product Materials",
+    "complaint_category": "Complaint Category",
+    "complaint_description": "Complaint Description",
+}
+
+FIELD_KEYS = list(FORM_FIELD_DESCRIPTIONS.keys())
+
+
+async def extract_entities_node(state: dict[str, Any]) -> dict[str, Any]:
+    raw_text = state.get("raw_text", "")
+    if not raw_text:
+        return {"extracted_entities": {}}
+
+    system_prompt = f"""You are a Pharma QMS data extractor. Extract complaint details from the raw text below.
+
+Return ONLY a JSON object with these possible fields (use null for missing):
+{json.dumps(FORM_FIELD_DESCRIPTIONS, indent=2)}
+
+Raw text:
+{raw_text}
+
+Rules:
+- Return ONLY the JSON object, no other text.
+- Use null for fields you cannot determine.
+- Parse dates as YYYY-MM-DD if mentioned.
+- batch_number is critical — extract accurately."""
+
+    response = await groq_client.chat.completions.create(
+        model=FAST_MODEL,
+        messages=[{"role": "user", "content": system_prompt}],
+        response_format={"type": "json_object"},
+    )
+
+    try:
+        entities = json.loads(response.choices[0].message.content)
+    except (json.JSONDecodeError, AttributeError):
+        entities = {}
+
+    filtered = {k: v for k, v in entities.items() if k in FIELD_KEYS and v}
+    return {"extracted_entities": filtered}
+
+
+async def copilot_edit_node(state: dict[str, Any]) -> dict[str, Any]:
+    user_prompt = state.get("user_prompt", "")
+    current_form = state.get("form_data", {})
+
+    if not user_prompt:
+        return {"edit_delta": {}, "updated_fields": [], "copilot_response": "No edit instruction provided."}
+
+    system_prompt = f"""You are an AI assistant for a Pharma QMS Complaint System.
+
+Current form state:
+{json.dumps(current_form, indent=2)}
+
+User correction message: "{user_prompt}"
+
+Identify which specific form fields the user wants to update.
+Available fields:
+{json.dumps(FORM_FIELD_DESCRIPTIONS, indent=2)}
+
+Return ONLY a JSON object with the fields to update and their new values.
+Example: {{"batch_number": "XYZ1234"}}
+Do NOT include fields that remain unchanged."""
+
+    response = await groq_client.chat.completions.create(
+        model=FAST_MODEL,
+        messages=[{"role": "user", "content": system_prompt}],
+        response_format={"type": "json_object"},
+    )
+
+    try:
+        delta = json.loads(response.choices[0].message.content)
+    except (json.JSONDecodeError, AttributeError):
+        delta = {}
+
+    filtered_delta = {k: v for k, v in delta.items() if k in FIELD_KEYS and v}
+    updated_keys = list(filtered_delta.keys())
+
+    reply = f"Updated {', '.join(updated_keys)} while keeping existing complaint information." if updated_keys else "No fields were identified for update."
+
+    return {
+        "edit_delta": filtered_delta,
+        "updated_fields": updated_keys,
+        "copilot_response": reply,
+    }
+
+
+async def risk_assessment_node(state: dict[str, Any]) -> dict[str, Any]:
+    form_data = state.get("form_data", {})
+
+    system_prompt = f"""You are a Pharma QA Risk Assessor. Analyze the complaint details and return a JSON with:
+
+1. "severity": one of "CRITICAL", "MAJOR", or "MINOR"
+2. "suggested_next_action": a brief recommended action
+3. "initial_risk_assessment": a 2-3 sentence risk narrative
+
+Complaint details:
+{json.dumps(form_data, indent=2)}
+
+Return ONLY valid JSON with those three keys.
+
+Severity guidelines:
+- CRITICAL: Life-threatening, contamination, adverse event
+- MAJOR: Product defect, packaging failure, quantity discrepancy
+- MINOR: Cosmetic issue, labeling ambiguity, minor documentation"""
+
+    response = await groq_client.chat.completions.create(
+        model=DEEP_MODEL,
+        messages=[{"role": "user", "content": system_prompt}],
+        response_format={"type": "json_object"},
+    )
+
+    try:
+        assessment = json.loads(response.choices[0].message.content)
+    except (json.JSONDecodeError, AttributeError):
+        assessment = {}
+
+    return {
+        "severity": assessment.get("severity"),
+        "suggested_next_action": assessment.get("suggested_next_action"),
+        "initial_risk_assessment": assessment.get("initial_risk_assessment"),
+    }

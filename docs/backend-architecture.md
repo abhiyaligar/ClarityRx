@@ -7,7 +7,7 @@
 
 The **FastAPI** backend service supports the **AIVOA Copilot** workflow, providing asynchronous endpoints for user authentication, OCR document extraction, conversational field patching via LangGraph, and full QMS ledger commitment with 21 CFR Part 11 audit trails.
 
-> **Current status:** Auth ✅, Complaint CRUD ✅, OCR document upload ✅. Copilot editing and QMS ledger commit are planned.
+> **Current status:** Auth ✅, Complaint CRUD ✅, OCR ✅, LangGraph Agent Engine ✅. QMS ledger commit is planned.
 
 ---
 
@@ -31,7 +31,13 @@ backend/
 │   │       ├── __init__.py
 │   │       ├── auth.py                 # Auth routes (signup, login, me)
 │   │       ├── complaints.py           # Complaint CRUD routes
-│   │       └── ocr.py                  # OCR document upload endpoint
+│   │       ├── ocr.py                  # OCR document upload endpoint
+│   │       └── agent.py                # LangGraph Copilot process endpoint
+│   ├── agents/
+│   │   ├── __init__.py
+│   │   ├── state.py                    # ComplaintAgentState TypedDict
+│   │   ├── nodes.py                    # LangGraph nodes (extract, edit, risk)
+│   │   └── graph.py                    # Compiled StateGraph definition
 │   ├── core/
 │   │   ├── __init__.py
 │   │   └── security.py                 # JWT + bcrypt utilities
@@ -91,11 +97,17 @@ backend/
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/ocr/process` | Upload PDF/Image, extract text via pdfplumber/pytesseract, store in ocr_documents | `multipart/form-data` (file) + `complaint_id` query param |
 
-### 2.4 Conversational Copilot Editing (`/api/v1/copilot`) — 🔜 Planned
+### 2.4 Conversational Copilot (`/api/v1/copilot`) — ✅ Implemented
 
 | Method | Endpoint Path | Description | Payload |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/copilot/edit` | Process user conversational edit prompt, patch state, re-evaluate risk | `{ complaint_id, user_prompt, current_form_state }` |
+| `POST` | `/api/v1/copilot/process` | LangGraph: extract entities from raw text, process edit prompts, run risk assessment & update complaint in DB | `{ complaint_id, raw_text?, user_prompt?, current_form_state }` |
+
+**Implementation details:**
+- LangGraph `StateGraph` with 3 nodes: `extract_entities_node`, `copilot_edit_node`, `risk_assessment_node`
+- Conditional entry: if `raw_text` is empty and `user_prompt` is present, skip extraction and apply edit directly
+- Groq `llama-3.1-8b-instant` for extraction & edit (fast), `llama-3.3-70b-versatile` for risk assessment (deep)
+- On completion, writes severity, suggested_next_action, initial_risk_assessment back to `complaints` table
 
 ### 2.5 QMS Ledger Commit — 🔜 Planned
 
@@ -139,59 +151,12 @@ class OCRService:
 
 ---
 
-## 4. Conversational Copilot Edit Handler (`app/agents/edit_handler.py`)
+## 4. LangGraph Agent Engine (`app/agents/`)
 
-When the user sends a message like *"Sorry, the batch number is XYZ1234"*, this service invokes Groq `gemma2-9b-it` to extract the target field delta, merges it into the existing form state, and re-evaluates risk with `llama-3.3-70b-versatile`:
+The conversational copilot is now powered by a LangGraph `StateGraph` (see [ai-agent-architecture.md](ai-agent-architecture.md)). The old `edit_handler.py` has been replaced by the graph-based implementation in `app/agents/graph.py`, `app/agents/state.py`, and `app/agents/nodes.py`.
 
-```python
-# app/agents/edit_handler.py
-from typing import Dict, Any
-from groq import AsyncGroq
-from app.config import settings
-
-groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
-
-async def handle_copilot_edit(
-    current_state: Dict[str, Any], 
-    user_prompt: str
-) -> Dict[str, Any]:
-    """
-    Parses conversational edit intent, updates targeted form fields,
-    preserves all other existing fields, and re-evaluates risk.
-    """
-    # Step 1: Detect delta using gemma2-9b-it
-    prompt = f"""
-    Current Form State: {current_state}
-    User Natural Language Edit Prompt: "{user_prompt}"
-    
-    Task: Identify which specific form field(s) the user wants to update and return ONLY a JSON dictionary of the updated keys and values.
-    Do NOT include unchanged fields.
-    """
-    
-    response = await groq_client.chat.completions.create(
-        model="gemma2-9b-it",
-        messages=[{"role": "user", "content": prompt}],
-        response_format={"type": "json_object"}
-    )
-    
-    delta = response.choices[0].message.content
-    
-    # Step 2: Merge delta into current_state (State Preservation)
-    updated_state = current_state.copy()
-    updated_state.update(delta)
-    
-    # Step 3: Re-evaluate risk using llama-3.3-70b-versatile if key fields changed
-    if any(k in delta for k in ["batch_number", "defect_description", "product_name", "affected_quantity"]):
-        risk_prompt = f"Re-evaluate initial risk assessment and severity rating for updated complaint details: {updated_state}"
-        risk_response = await groq_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[{"role": "user", "content": risk_prompt}],
-            response_format={"type": "json_object"}
-        )
-        updated_state["risk_assessment"] = risk_response.choices[0].message.content
-
-    return {
-        "updated_form_state": updated_state,
-        "copilot_reply": f"Form updated successfully based on your request. Modified fields: {list(delta.keys())}."
-    }
-```
+**Key improvements:**
+- LangGraph `StateGraph` with conditional routing: raw text → extraction, edit prompt → edit node
+- All nodes use `llama-3.1-8b-instant` (previously `gemma2-9b-it`) for extraction/editing
+- Risk assessment uses `llama-3.3-70b-versatile` for deep reasoning
+- Full pipeline exposed at `POST /api/v1/copilot/process`

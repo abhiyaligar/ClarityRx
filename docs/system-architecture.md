@@ -9,7 +9,7 @@ The **Pharma AI Complaint Management System** features a split-screen workspace 
 
 The architecture includes an **Auth subsystem** (login/signup/JWT), a **Simple OCR Pipeline** for PDF/Image complaint processing, and a **Conversational State Patching Loop** for real-time field edits via chat while preserving active form state.
 
-> **Implementation status:** Auth subsystem ✅ implemented. OCR pipeline, Copilot editing, and QMS ledger 🔜 planned.
+> **Implementation status:** Auth ✅, Complaint CRUD ✅, OCR ✅, LangGraph Agent Engine ✅. Frontend Copilot Chat Interface 🔜 planned.
 
 ---
 

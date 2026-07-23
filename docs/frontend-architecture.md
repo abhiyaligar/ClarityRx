@@ -7,7 +7,7 @@
 
 The frontend architecture is a React 19 SPA (Vite) with Redux Toolkit state management and TailwindCSS v3 styling. The full vision is a split-screen **AIVOA Copilot** workspace, currently scoped to a working authentication system as the foundation.
 
-> **Current status:** Auth ✅, Complaint workspace (split-screen form + copilot drawer + e-sign modal) ✅. Copilot chat agent integration is planned (Phase 6).
+> **Current status:** Auth ✅, Complaint workspace ✅, LangGraph backend agent ✅. Copilot chat drawer integration is planned (Phase 6).
 
 ---
 
