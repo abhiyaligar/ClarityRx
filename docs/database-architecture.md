@@ -7,7 +7,7 @@
 
 The database architecture hosted on **Supabase PostgreSQL** supports the **API & FDF Quality Assurance Module**, storing user accounts, structured complaint records, raw and OCR-extracted document text, conversational edit history from **AIVOA Copilot**, and 21 CFR Part 11 compliant audit logs.
 
-> **Current status:** `users` table is live via Alembic migration `0001`. Complaint-related tables are planned in future migrations.
+> **Current status:** `users`, `complaints`, and `ocr_documents` tables are live via migrations `0001`–`0003`. Remaining tables (copilot_edit_history, ai_analyses, audit_logs) are planned.
 
 ---
 
@@ -179,7 +179,9 @@ CREATE INDEX idx_copilot_edit_complaint ON copilot_edit_history(complaint_id);
 | Migration | Status | Description |
 | :--- | :--- | :--- |
 | `0001_create_users_table.py` | ✅ Applied | Creates `users` table (UUID PK, full_name, email, hashed_password, is_active, timestamps) |
-| `0002_add_ocr_and_copilot_edit_tables.py` | 🔜 Planned | Creates `ocr_documents`, `copilot_edit_history`, `ai_analyses`, `audit_logs` and expanded API & FDF form columns |
+| `ea21c5614c13_create_complaints_table.py` | ✅ Applied | Creates `complaints` table with all API/FDF QA fields, FK to users, auto complaint_number |
+| `81166ec4f443_create_ocr_documents_table.py` | ✅ Applied | Creates `ocr_documents` table with FK to complaints, stores extracted text and metadata |
+| `0004_add_copilot_and_audit_tables.py` | 🔜 Planned | Creates `copilot_edit_history`, `ai_analyses`, `audit_logs` tables |
 
 ### Migration Strategy
 

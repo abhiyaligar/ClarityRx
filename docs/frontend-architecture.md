@@ -7,7 +7,7 @@
 
 The frontend architecture is a React 19 SPA (Vite) with Redux Toolkit state management and TailwindCSS v3 styling. The full vision is a split-screen **AIVOA Copilot** workspace, currently scoped to a working authentication system as the foundation.
 
-> **Current status:** Auth pages (Login, Signup, Dashboard) and Redux auth slice are implemented. The complaint workspace (split-screen form + copilot chat) is planned.
+> **Current status:** Auth ✅, Complaint workspace (split-screen form + copilot drawer + e-sign modal) ✅. Copilot chat agent integration is planned (Phase 6).
 
 ---
 
@@ -20,18 +20,25 @@ frontend/
 │   ├── App.jsx                           # Router setup (react-router-dom v7)
 │   ├── index.css                         # Tailwind directives
 │   ├── components/
-│   │   └── ProtectedRoute.jsx            # Auth guard for /dashboard
+│   │   ├── ProtectedRoute.jsx            # Auth guard for /dashboard
+│   │   ├── Navbar.jsx                    # Top nav with user info, logout, branding
+│   │   ├── ComplaintForm.jsx             # 4-section complaint form wired to Redux
+│   │   ├── CopilotDrawer.jsx             # Right panel chat drawer (placeholder)
+│   │   ├── RiskAssessmentCard.jsx        # Severity badge + risk display
+│   │   └── ESignModal.jsx                # 21 CFR Part 11 e-signature dialog
 │   ├── pages/
 │   │   ├── LoginPage.jsx                 # Email/password login with glass-morphism UI
 │   │   ├── SignupPage.jsx                # Registration with password validation
-│   │   └── DashboardPage.jsx             # Post-auth landing (placeholder for workspace)
+│   │   └── DashboardPage.jsx             # Split-screen workspace (form + copilot)
 │   ├── services/
 │   │   ├── api.js                        # Axios instance with JWT interceptor
-│   │   └── authService.js                # Auth API calls (login, signup, getMe)
+│   │   ├── authService.js                # Auth API calls (login, signup, getMe)
+│   │   └── complaintService.js           # Complaints + OCR API calls
 │   └── store/
-│       ├── index.js                      # Redux store (configureStore)
+│       ├── index.js                      # Redux store (auth + complaint slices)
 │       └── slices/
-│           └── authSlice.js              # Auth state, thunks, localStorage persistence
+│           ├── authSlice.js              # Auth state, thunks, localStorage persistence
+│           └── complaintSlice.js          # Complaint form state, async thunks (create/update/list)
 ├── package.json
 ├── vite.config.js
 └── tailwind.config.js
@@ -75,74 +82,15 @@ frontend/
 
 ---
 
-## 3. Redux State Slice Design (`complaintSlice.js`)
+## 3. Redux State Slice Design (`complaintSlice.js`) — ✅ Implemented
 
-Redux Toolkit manages form state allowing both direct input field typing and AI Copilot conversational updates without losing unedited form fields.
+See `src/store/slices/complaintSlice.js` for the full implementation.
 
-```javascript
-// src/store/slices/complaintSlice.js
-import { createSlice } from '@reduxjs/toolkit';
-
-const initialState = {
-  status: 'PENDING_TRIAGE', // PENDING_TRIAGE | READY_TO_COMMIT | COMMITTED
-  formData: {
-    complaintSource: '',
-    customerName: '',
-    productName: '',
-    productStrength: '',
-    batchNumber: '',
-    affectedQuantity: '',
-    manufacturingDate: '',
-    expiryDate: '',
-    originatingSiteBlock: '',
-    impactedNpm: '',
-    complaintCategory: '',
-    complaintDescription: '',
-  },
-  riskAssessment: {
-    severity: 'Pending',
-    suggestedNextAction: 'Awaiting AI extraction...',
-    initialRiskAssessment: 'AI will analyze defect narrative...',
-  },
-  copilotMessages: [
-    {
-      id: 1,
-      sender: 'copilot',
-      text: 'Ready to process new complaints. You can paste the raw email from the customer, or upload a PDF of the complaint report. I will extract the data and run the initial risk assessment.',
-    },
-  ],
-  isProcessing: false,
-};
-
-const complaintSlice = createSlice({
-  name: 'complaint',
-  initialState,
-  reducers: {
-    updateField: (state, action) => {
-      const { field, value } = action.payload;
-      state.formData[field] = value;
-    },
-    // Used when AI Copilot edits specific fields (State Preservation)
-    patchCopilotFields: (state, action) => {
-      const { updatedFields, newRiskAssessment, message } = action.payload;
-      state.formData = { ...state.formData, ...updatedFields };
-      if (newRiskAssessment) {
-        state.riskAssessment = newRiskAssessment;
-      }
-      state.status = 'READY_TO_COMMIT';
-      if (message) {
-        state.copilotMessages.push({ sender: 'copilot', text: message });
-      }
-    },
-    addCopilotUserMessage: (state, action) => {
-      state.copilotMessages.push({ sender: 'user', text: action.payload });
-    },
-  },
-});
-
-export const { updateField, patchCopilotFields, addCopilotUserMessage } = complaintSlice.actions;
-export default complaintSlice.reducer;
-```
+The slice manages:
+- **Form state** via `setFormField` reducer (connected to all form inputs)
+- **Async thunks**: `createComplaint`, `updateComplaint`, `listComplaints` — each with pending/fulfilled/rejected handling
+- **Current complaint tracking** via `setCurrentComplaint` (loads existing complaint into form)
+- **Loading/saving/error** states for UI feedback
 
 ---
 

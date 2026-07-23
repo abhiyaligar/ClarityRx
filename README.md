@@ -34,8 +34,8 @@ In pharmaceutical manufacturing—specifically for **Active Pharmaceutical Ingre
 
 | Layer | Technology | Key Details |
 | :--- | :--- | :--- |
-| **Frontend UI** | React 18 (Vite) | Single Page Application (SPA) |
-| **State Management** | Redux Toolkit (RTK) | Centralized slices (`auth`, `complaints`, `triage`, `capa`, `audit`) |
+| **Frontend UI** | React 19 (Vite) | Single Page Application (SPA) |
+| **State Management** | Redux Toolkit (RTK) | Centralized slices (`auth`, `complaint`) |
 | **Styling & Typography** | TailwindCSS v3.4 (Stable) | Google Inter Font Family (`'Inter', sans-serif`) |
 | **Icons** | Lucide React | Clean medical & compliance SVG icon set |
 | **Backend API** | FastAPI (Python 3.11+) | Async RESTful Gateway with Pydantic V2 data validation |
@@ -72,18 +72,25 @@ Auto_complaint/
 │       ├── App.jsx               # Router with react-router-dom v7
 │       ├── index.css
 │       ├── components/
-│       │   └── ProtectedRoute.jsx
+│       │   ├── ProtectedRoute.jsx
+│       │   ├── Navbar.jsx
+│       │   ├── ComplaintForm.jsx
+│       │   ├── CopilotDrawer.jsx
+│       │   ├── RiskAssessmentCard.jsx
+│       │   └── ESignModal.jsx
 │       ├── pages/
 │       │   ├── LoginPage.jsx
 │       │   ├── SignupPage.jsx
-│       │   └── DashboardPage.jsx
+│       │   └── DashboardPage.jsx  # Split-screen workspace
 │       ├── services/
 │       │   ├── api.js             # Axios instance with JWT interceptor
-│       │   └── authService.js
+│       │   ├── authService.js
+│       │   └── complaintService.js
 │       └── store/
 │           ├── index.js
 │           └── slices/
-│               └── authSlice.js
+│               ├── authSlice.js
+│               └── complaintSlice.js
 └── backend/                      # FastAPI + Alembic Workspace
     ├── requirements.txt
     ├── alembic.ini
@@ -91,7 +98,9 @@ Auto_complaint/
     │   ├── env.py
     │   ├── script.py.mako
     │   └── versions/
-    │       └── 0001_create_users_table.py
+    │       ├── 0001_create_users_table.py
+    │       ├── ea21c5614c13_create_complaints_table.py
+    │       └── 81166ec4f443_create_ocr_documents_table.py
     └── app/
         ├── __init__.py
         ├── main.py               # FastAPI application entrypoint
@@ -99,7 +108,9 @@ Auto_complaint/
         ├── api/
         │   └── v1/
         │       ├── __init__.py
-        │       └── auth.py       # Auth endpoints (signup, login, me)
+        │       ├── auth.py       # Auth endpoints (signup, login, me)
+        │       ├── complaints.py # Complaint CRUD endpoints
+        │       └── ocr.py        # OCR document upload endpoint
         ├── core/
         │   ├── __init__.py
         │   └── security.py       # JWT + bcrypt utilities
@@ -109,10 +120,17 @@ Auto_complaint/
         │   └── session.py        # Async engine + session factory
         ├── models/
         │   ├── __init__.py
-        │   └── user.py           # User ORM model
-        └── schemas/
+        │   ├── user.py           # User ORM model
+        │   ├── complaint.py      # Complaint ORM model
+        │   └── ocr_document.py   # OcrDocument ORM model
+        ├── schemas/
+        │   ├── __init__.py
+        │   ├── auth.py           # Pydantic v2 auth schemas
+        │   ├── complaint.py      # Complaint Pydantic schemas
+        │   └── ocr.py            # OCR Pydantic schemas
+        └── services/
             ├── __init__.py
-            └── auth.py           # Pydantic v2 auth schemas
+            └── ocr_service.py    # Simple OCR extraction
 ```
 
 ---

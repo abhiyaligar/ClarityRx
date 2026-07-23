@@ -7,7 +7,7 @@
 
 The **FastAPI** backend service supports the **AIVOA Copilot** workflow, providing asynchronous endpoints for user authentication, OCR document extraction, conversational field patching via LangGraph, and full QMS ledger commitment with 21 CFR Part 11 audit trails.
 
-> **Current status:** Auth system (signup/login/JWT) is implemented. OCR, Copilot editing, and Complaint ledger endpoints are planned.
+> **Current status:** Auth ✅, Complaint CRUD ✅, OCR document upload ✅. Copilot editing and QMS ledger commit are planned.
 
 ---
 
@@ -19,7 +19,9 @@ backend/
 │   ├── env.py                          # Async Alembic environment
 │   ├── script.py.mako                  # Migration template
 │   └── versions/
-│       └── 0001_create_users_table.py  # Users table migration
+│       ├── 0001_create_users_table.py          # Users table
+│       ├── ea21c5614c13_create_complaints_table.py  # Complaints table
+│       └── 81166ec4f443_create_ocr_documents_table.py  # OCR documents table
 ├── app/
 │   ├── __init__.py
 │   ├── main.py                         # FastAPI entrypoint, CORS, routers
@@ -27,7 +29,9 @@ backend/
 │   ├── api/
 │   │   └── v1/
 │   │       ├── __init__.py
-│   │       └── auth.py                 # Auth routes (signup, login, me)
+│   │       ├── auth.py                 # Auth routes (signup, login, me)
+│   │       ├── complaints.py           # Complaint CRUD routes
+│   │       └── ocr.py                  # OCR document upload endpoint
 │   ├── core/
 │   │   ├── __init__.py
 │   │   └── security.py                 # JWT + bcrypt utilities
@@ -37,10 +41,17 @@ backend/
 │   │   └── session.py                  # Async engine + session factory
 │   ├── models/
 │   │   ├── __init__.py                 # Imports all models for Alembic
-│   │   └── user.py                     # User ORM model
-│   └── schemas/
+│   │   ├── user.py                     # User ORM model
+│   │   ├── complaint.py                # Complaint ORM model
+│   │   └── ocr_document.py             # OcrDocument ORM model
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   ├── auth.py                     # Pydantic v2 auth schemas
+│   │   ├── complaint.py                # Complaint Pydantic schemas
+│   │   └── ocr.py                      # OCR Pydantic schemas
+│   └── services/
 │       ├── __init__.py
-│       └── auth.py                     # Pydantic v2 auth schemas
+│       └── ocr_service.py              # Simple OCR (pdfplumber/pytesseract)
 ├── alembic.ini
 ├── requirements.txt
 └── .env
@@ -59,29 +70,38 @@ backend/
 | `GET` | `/api/v1/auth/me` | Get current authenticated user profile | Bearer Token |
 
 **Implementation details:**
-- Password hashing via `passlib[bcrypt]` (see `app/core/security.py`)
+- Password hashing via `bcrypt` directly (see `app/core/security.py`)
 - JWT access tokens with configurable expiry via `PyJWT` (default 60 min)
 - Bearer token extraction via `HTTPBearer` FastAPI dependency
 - Async DB lookups via SQLAlchemy 2.0 async sessions
 
-### 2.2 OCR & Document Ingestion (`/api/v1/ocr`) — 🔜 Planned
+### 2.2 Complaint CRUD (`/api/v1/complaints`) — ✅ Implemented
+
+| Method | Endpoint Path | Description | Auth Required |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/complaints` | Create a new complaint draft (auto-generates complaint_number) | Bearer Token |
+| `GET` | `/api/v1/complaints` | List complaints with pagination & status filter | Bearer Token |
+| `GET` | `/api/v1/complaints/{id}` | Get a single complaint by ID | Bearer Token |
+| `PATCH` | `/api/v1/complaints/{id}` | Update complaint fields (status, severity validated) | Bearer Token |
+| `DELETE` | `/api/v1/complaints/{id}` | Delete a complaint | Bearer Token |
+
+### 2.3 OCR & Document Ingestion (`/api/v1/ocr`) — ✅ Implemented
 
 | Method | Endpoint Path | Description | Payload / Query |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/ocr/process` | Upload PDF/Image, run simple OCR extraction, and parse initial entities | `multipart/form-data` (file) |
+| `POST` | `/api/v1/ocr/process` | Upload PDF/Image, extract text via pdfplumber/pytesseract, store in ocr_documents | `multipart/form-data` (file) + `complaint_id` query param |
 
-### 2.3 Conversational Copilot Editing (`/api/v1/copilot`) — 🔜 Planned
+### 2.4 Conversational Copilot Editing (`/api/v1/copilot`) — 🔜 Planned
 
 | Method | Endpoint Path | Description | Payload |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/copilot/edit` | Process user conversational edit prompt (e.g. *"Batch No is XYZ1234"*), patch state, and re-evaluate risk | `{ complaint_id, user_prompt, current_form_state }` |
+| `POST` | `/api/v1/copilot/edit` | Process user conversational edit prompt, patch state, re-evaluate risk | `{ complaint_id, user_prompt, current_form_state }` |
 
-### 2.4 Complaint & QMS Ledger (`/api/v1/complaints`) — 🔜 Planned
+### 2.5 QMS Ledger Commit — 🔜 Planned
 
 | Method | Endpoint Path | Description | Access Scope |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/complaints/draft` | Save/update in-progress complaint draft | `complaints:write` |
-| `POST` | `/api/v1/complaints/commit` | Commit complaint to QMS Ledger with E-Signature | `complaints:commit` |
+| `POST` | `/api/v1/complaints/{id}/commit` | Commit complaint to QMS Ledger with E-Signature | Bearer Token + E-Sign body |
 
 ---
 
