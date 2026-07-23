@@ -1,155 +1,95 @@
 # AI Agent Architecture Specification
-## LangGraph StateGraph & Groq Dual-LLM Pipeline
+## LangGraph StateGraph, Conversational Copilot & OCR Integration
 
 ---
 
 ## 1. Executive Summary
 
-The AI Agent subsystem automates complaint ingestion, triage, regulatory risk evaluation, root cause analysis, and CAPA generation. Orchestrated by **LangGraph**, the agentic engine utilizes a two-tier LLM strategy on **Groq**:
-1. **`gemma2-9b-it`**: Fast, lightweight model for instant entity extraction, symptom categorization, and initial severity scoring (sub-second latency).
-2. **`llama-3.3-70b-versatile`**: High-capacity contextual model for deep domain reasoning, historical complaint correlation, 5-Why Root Cause Analysis (RCA) synthesis, and draft CAPA generation.
+The **LangGraph AI Agent Subsystem** powers **AIVOA Copilot**. It handles document OCR text ingestion, initial entity extraction, risk triage, and **conversational state editing**.
 
-The agent enforces a **Human-in-the-Loop (HITL)** approval step before any AI recommendation is finalized into the official GxP audit record.
+When a user submits a natural language edit instruction (e.g., *"Sorry, the batch number is XYZ1234"*), LangGraph routes the message through the `CopilotEditNode`, which identifies the field delta, patches the active state while preserving all existing details, and re-evaluates risk metrics using Groq `llama-3.3-70b-versatile`.
 
 ---
 
-## 2. LangGraph StateGraph Workflow Architecture
+## 2. Updated LangGraph StateGraph Topology
 
 ```mermaid
 graph TD
-    START([Complaint Ingested]) --> NODE1[Node 1: ExtractEntitiesNode\nModel: Groq gemma2-9b-it]
-    NODE1 --> NODE2[Node 2: RiskTriageNode\nModel: Groq gemma2-9b-it]
-    NODE2 --> NODE3[Node 3: HistoricalMatcherNode\nSQL / Vector Search vs Past Complaints & Batches]
-    NODE3 --> NODE4[Node 4: RootCauseReasoningNode\nModel: Groq llama-3.3-70b-versatile]
-    NODE4 --> NODE5[Node 5: CAPAGeneratorNode\nModel: Groq llama-3.3-70b-versatile]
-    NODE5 --> CONDITIONAL{Is Adverse Event\nor Critical Severity?}
+    START([Trigger Input]) --> DISPATCH{Input Type?}
     
-    CONDITIONAL -->|Yes| NODE_PV[Node 5b: FlagPharmacovigilance\nDraft MedWatch 3500A Form]
-    CONDITIONAL -->|No| INTERRUPT[Node 6: HumanInTheLoopInterrupt\nQA Lead Review Workbench]
-    NODE_PV --> INTERRUPT
+    DISPATCH -->|File Upload / PDF| OCR_NODE[Node 0: OCRDocumentExtractorNode\nSimple OCR Text Extraction]
+    DISPATCH -->|Raw Text Ingest| EXTRACT_NODE[Node 1: ExtractEntitiesNode\nGroq gemma2-9b-it]
+    DISPATCH -->|Chat Edit Instruction| EDIT_NODE[Node 1b: CopilotEditNode\nGroq gemma2-9b-it]
 
-    INTERRUPT -->|QA Approves with E-Sign| SAVE_DB[(Persist to Supabase & Audit Logs)]
-    INTERRUPT -->|QA Overrides & Modifies| UPDATE_STATE[Update State Graph] --> SAVE_DB
-    SAVE_DB --> END([Workflow Completed])
+    OCR_NODE --> EXTRACT_NODE
+    
+    EXTRACT_NODE --> TRIAGE_NODE[Node 2: RiskAssessmentNode\nGroq llama-3.3-70b-versatile]
+    
+    EDIT_NODE -->|Merge Delta into Form State| TRIAGE_NODE
+    
+    TRIAGE_NODE --> HITL[Node 3: HumanInTheLoopCheckpoint\nQA Lead Review]
+    HITL --> COMMIT([Commit to QMS Ledger])
 ```
 
 ---
 
-## 3. LangGraph State Definition
+## 3. `CopilotEditNode` & State Preservation Logic
 
-The agent state is defined using Python's `TypedDict` to ensure strict typing across all graph nodes:
+The `CopilotEditNode` isolates the target field changes from user chat prompts and merges them into the current state without wiping unmentioned fields.
 
 ```python
-from typing import TypedDict, List, Dict, Any, Optional
+# app/agents/nodes.py
+from typing import Dict, Any
+from groq import AsyncGroq
+from app.config import settings
 
-class ComplaintAgentState(TypedDict):
-    complaint_id: str
-    raw_text: str
-    product_code: Optional[str]
-    batch_number: Optional[str]
-    incident_date: str
+groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
+
+async def copilot_edit_node(state: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    LangGraph node that processes natural language field corrections.
+    Example prompt: "Sorry, the batch number is XYZ1234"
+    """
+    user_prompt = state.get("latest_user_prompt", "")
+    current_form = state.get("form_data", {})
     
-    # Node 1 Output (gemma2-9b-it)
-    extracted_entities: Dict[str, Any]
+    system_prompt = f"""
+    You are an AI assistant for a Pharma QMS Complaint System.
+    Current Form State: {current_form}
+    User Correction Message: "{user_prompt}"
     
-    # Node 2 Output (gemma2-9b-it)
-    initial_severity: str  # CRITICAL, MAJOR, MINOR
-    is_adverse_event: bool
-    ae_symptoms: List[str]
+    Identify the specific form fields that need to be updated.
+    Return ONLY a JSON dictionary containing the updated keys and new values.
+    Example: {{"batchNumber": "XYZ1234"}}
+    Do NOT include fields that remain unchanged.
+    """
     
-    # Node 3 Output (Database Matcher)
-    historical_matches: List[Dict[str, Any]]
+    response = await groq_client.chat.completions.create(
+        model="gemma2-9b-it",
+        messages=[{"role": "user", "content": system_prompt}],
+        response_format={"type": "json_object"}
+    )
     
-    # Node 4 & 5 Outputs (llama-3.3-70b-versatile)
-    five_whys_analysis: List[str]
-    probable_root_cause: str
-    recommended_capas: List[Dict[str, Any]]
-    pv_draft_report: Optional[Dict[str, Any]]
+    delta_json = response.choices[0].message.content
     
-    # Human Review & E-Signature Checkpoint
-    is_approved_by_qa: bool
-    qa_reviewer_id: Optional[str]
-    qa_override_notes: Optional[str]
-    esign_signature_hash: Optional[str]
+    # Merge delta into current form state while preserving all other keys
+    merged_form = {**current_form, **delta_json}
+    
+    # Return updated state dictionary to LangGraph engine
+    return {
+        "form_data": merged_form,
+        "last_updated_fields": list(delta_json.keys()),
+        "copilot_response": f"Updated batch details ({list(delta_json.keys())}) while keeping existing complaint information."
+    }
 ```
 
 ---
 
-## 4. Node Breakdown & LLM Prompts
+## 4. Dual-LLM Model Allocation on Groq
 
-### 4.1 Node 1: Entity Extraction (`gemma2-9b-it`)
-- **Task**: Extract structured entities from raw complaint text.
-- **Model**: `gemma2-9b-it` via Groq.
-- **Output Schema**: Pydantic JSON schema containing `product_name`, `lot_number`, `packaging_defect`, `dosage_issue`, `patient_symptoms`.
-
-#### Prompt Template (`prompts.py`):
-```text
-System: You are an expert Pharmaceutical QA Intake Assistant. Extract entities from the customer complaint description into strict JSON.
-Constraint: Return ONLY valid JSON matching the target schema. Do not invent lot numbers or product names if missing.
-
-Input Complaint:
-{raw_text}
-```
-
-### 4.2 Node 4 & 5: RCA & CAPA Synthesis (`llama-3.3-70b-versatile`)
-- **Task**: Perform deep domain reasoning, analyze batch manufacturing history, generate 5-Why root cause chain, and propose Corrective and Preventive Actions (CAPA).
-- **Model**: `llama-3.3-70b-versatile` via Groq.
-
-#### Prompt Template (`prompts.py`):
-```text
-System: You are a Lead Pharmaceutical Quality Engineer specializing in GMP standards, ISO 13485, and 21 CFR Part 211 compliance.
-
-Complaint Summary: {extracted_entities}
-Severity Level: {initial_severity}
-Historical Batch Records & Similar Incidents: {historical_matches}
-
-Instructions:
-1. Conduct a rigorous 5-Why Root Cause Analysis for this complaint.
-2. Determine the primary probable root cause (e.g., Equipment Calibration, Raw Material Sub-Potency, Packaging Line Seal Integrity, Human Error).
-3. Propose specific Corrective Actions (immediate containment) and Preventive Actions (long-term elimination).
-4. Format your output strictly in JSON.
-```
-
----
-
-## 5. Human-in-the-Loop (HITL) & E-Signature Checkpoint
-
-LangGraph's native `interrupt` mechanic pauses execution after `CAPAGeneratorNode`:
-
-```python
-from langgraph.checkpoint.memory import MemorySaver
-from langgraph.graph import StateGraph, END
-
-# Define graph structure
-builder = StateGraph(ComplaintAgentState)
-
-builder.add_node("extract_entities", extract_entities_node)
-builder.add_node("risk_triage", risk_triage_node)
-builder.add_node("historical_matcher", historical_matcher_node)
-builder.add_node("rca_reasoning", rca_reasoning_node)
-builder.add_node("capa_generator", capa_generator_node)
-builder.add_node("human_review", human_review_node)
-
-# Flow edges
-builder.set_entry_point("extract_entities")
-builder.add_edge("extract_entities", "risk_triage")
-builder.add_edge("risk_triage", "historical_matcher")
-builder.add_edge("historical_matcher", "rca_reasoning")
-builder.add_edge("rca_reasoning", "capa_generator")
-builder.add_edge("capa_generator", "human_review")
-builder.add_edge("human_review", END)
-
-# Checkpointer for Human-in-the-Loop state persistence
-checkpointer = MemorySaver()
-graph_app = builder.compile(checkpointer=checkpointer, interrupt_before=["human_review"])
-```
-
-When `graph_app.invoke()` reaches `human_review`, execution pauses. The state is saved in PostgreSQL. Once the QA Lead reviews the findings on the React Redux Triage Workbench and attaches their e-signature, FastAPI triggers `graph_app.update_state()` and resumes the graph to finalize persistence.
-
----
-
-## 6. Groq Resilience & Fallback Strategy
-
-1. **Rate Limit Management**: Automatic exponential backoff with jitter when Groq API returns HTTP 429.
-2. **Output Guardrails**: Pydantic validation on LLM JSON output. If parsing fails, retry once with an explicit schema error prompt.
-3. **Model Fallback**: If `llama-3.3-70b-versatile` experiences transient timeouts, fallback gracefully to `llama-3.1-70b-versatile` or `gemma2-9b-it` while notifying the QA lead via state flags.
+| Workflow Stage | Primary LLM | Model Purpose | Latency Target |
+| :--- | :--- | :--- | :--- |
+| **OCR Entity Extraction** | `gemma2-9b-it` | Fast structured JSON extraction from complaint text | < 1.0 sec |
+| **Conversational Edit Parsing** | `gemma2-9b-it` | Intent parsing & field delta extraction | < 0.8 sec |
+| **Risk Assessment & Severity** | `llama-3.3-70b-versatile` | Deep domain reasoning, severity rating (`Critical`, `Major`, `Minor`), next action routing | < 2.5 sec |
+| **5-Why Root Cause & CAPA** | `llama-3.3-70b-versatile` | Historical complaint correlation & CAPA plan drafting | < 3.0 sec |

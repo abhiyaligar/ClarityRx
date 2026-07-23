@@ -5,82 +5,68 @@
 
 ## 1. Executive Summary
 
-The database architecture is designed for high reliability, strict data integrity, fast querying, and complete regulatory compliance under **FDA 21 CFR Part 11** and **GxP standards**.
-
-Hosted on **Supabase (PostgreSQL 15+)**, the database leverages relational modeling, JSONB fields for unstructured AI payload storage, Row Level Security (RLS), and an append-only audit trail mechanism. All schema evolution is strictly versioned and executed using **Alembic**.
+The database architecture hosted on **Supabase PostgreSQL** is expanded to support the **API & FDF Quality Assurance Module**, storing structured complaint records, raw and OCR-extracted document text, conversational edit history from **AIVOA Copilot**, and 21 CFR Part 11 compliant audit logs.
 
 ---
 
-## 2. Entity Relationship Diagram (ERD)
+## 2. Updated Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
     users ||--o{ complaints : "created_by"
     users ||--o{ audit_logs : "performed_by"
-    users ||--o{ capa_actions : "assigned_to"
     
-    products ||--o{ batches : "has_lots"
     batches ||--o{ complaints : "referenced_in"
-    
     complaints ||--o{ complaint_attachments : "contains"
+    complaints ||--o{ ocr_documents : "has_ocr"
+    complaints ||--o{ copilot_edit_history : "has_edits"
     complaints ||--o{ ai_analyses : "evaluated_by"
-    complaints ||--o{ investigations : "triggers"
     complaints ||--o{ audit_logs : "audited_in"
-    
-    investigations ||--o{ capa_actions : "generates"
-
-    users {
-        uuid id PK
-        string email UK
-        string password_hash
-        string full_name
-        string role "QA_INTAKE, QA_LEAD, PV_OFFICER, CAPA_OWNER, AUDITOR"
-        boolean is_active
-        timestamp created_at
-    }
-
-    products {
-        uuid id PK
-        string product_code UK
-        string trade_name
-        string active_ingredient
-        string dosage_form
-        timestamp created_at
-    }
-
-    batches {
-        uuid id PK
-        uuid product_id FK
-        string batch_number UK
-        date manufacturing_date
-        date expiration_date
-        string manufacturing_site
-        timestamp created_at
-    }
 
     complaints {
         uuid id PK
-        string complaint_number UK "CMP-2026-XXXX"
-        uuid batch_id FK
-        uuid created_by FK
+        string complaint_number UK
+        string complaint_source "Pharmacy, Hospital, Distributor"
+        string customer_name
+        string product_name
+        string product_strength
+        string batch_number
+        string affected_quantity
+        date manufacturing_date
+        date expiry_date
+        string originating_site_block
+        string impacted_npm
+        string complaint_category
+        text complaint_description
         string severity "CRITICAL, MAJOR, MINOR"
-        string status "RECEIVED, TRIAGED, UNDER_INVESTIGATION, CAPA_PENDING, CLOSED"
-        text defect_description
-        boolean is_adverse_event
-        timestamp incident_date
+        string suggested_next_action
+        text initial_risk_assessment
+        string status "PENDING_TRIAGE, READY_TO_COMMIT, COMMITTED"
         timestamp created_at
         timestamp updated_at
     }
 
-    complaint_attachments {
+    ocr_documents {
         uuid id PK
         uuid complaint_id FK
         string file_name
-        string file_path_supabase
-        string file_type
-        integer file_size_bytes
-        string file_hash_sha256
-        timestamp uploaded_at
+        string storage_path
+        string mime_type
+        text raw_extracted_text
+        float ocr_confidence
+        timestamp processed_at
+    }
+
+    copilot_edit_history {
+        uuid id PK
+        uuid complaint_id FK
+        uuid user_id FK
+        text user_prompt "e.g. Sorry the batch no is XYZ1234"
+        jsonb target_fields_updated
+        jsonb previous_values
+        jsonb new_values
+        boolean risk_reevaluated
+        timestamp edited_at
     }
 
     ai_analyses {
@@ -90,46 +76,20 @@ erDiagram
         string fast_model "gemma2-9b-it"
         jsonb extracted_entities
         string ai_severity_rating
-        float confidence_score
-        jsonb recommended_rca
-        jsonb recommended_capa
-        boolean ae_flag_detected
+        text suggested_next_action
+        text initial_risk_assessment
         timestamp executed_at
-    }
-
-    investigations {
-        uuid id PK
-        uuid complaint_id FK
-        uuid lead_investigator_id FK
-        text root_cause_summary
-        jsonb five_whys_analysis
-        jsonb ishikawa_categories
-        timestamp started_at
-        timestamp completed_at
-    }
-
-    capa_actions {
-        uuid id PK
-        uuid investigation_id FK
-        uuid assigned_to FK
-        string action_type "CORRECTIVE, PREVENTIVE"
-        text action_description
-        date target_due_date
-        string status "OPEN, IN_PROGRESS, PENDING_VERIFICATION, CLOSED"
-        timestamp completed_at
     }
 
     audit_logs {
         uuid id PK
         uuid user_id FK
-        string entity_name "complaints, capa_actions, etc."
+        string entity_name
         uuid entity_id
-        string action_type "CREATE, UPDATE, E_SIGN_APPROVE, AI_EXECUTE"
+        string action_type "CREATE, UPDATE, COPILOT_EDIT, E_SIGN_COMMIT"
         jsonb old_state
         jsonb new_state
         string change_reason
-        string ip_address
-        string user_agent
         string esign_signature_hash
         timestamp created_at
     }
@@ -137,121 +97,81 @@ erDiagram
 
 ---
 
-## 3. Data Dictionary & Detailed Schema Specifications
+## 3. Detailed Data Dictionary
 
 ### 3.1 `complaints` Table
-Primary table storing customer complaint records.
+Updated with full API & FDF QA module fields.
 
 ```sql
 CREATE TABLE complaints (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_number VARCHAR(64) UNIQUE NOT NULL,
-    batch_id UUID REFERENCES batches(id) ON DELETE RESTRICT,
-    created_by UUID REFERENCES users(id) ON DELETE RESTRICT,
+    complaint_source VARCHAR(100),
+    customer_name VARCHAR(255),
+    product_name VARCHAR(255) NOT NULL,
+    product_strength VARCHAR(100),
+    batch_number VARCHAR(100) NOT NULL,
+    affected_quantity VARCHAR(100),
+    manufacturing_date DATE,
+    expiry_date DATE,
+    originating_site_block VARCHAR(150),
+    impacted_npm VARCHAR(255), -- Non-Product Materials
+    complaint_category VARCHAR(150),
+    complaint_description TEXT NOT NULL,
     severity VARCHAR(20) CHECK (severity IN ('CRITICAL', 'MAJOR', 'MINOR')),
-    status VARCHAR(30) NOT NULL DEFAULT 'RECEIVED' 
-        CHECK (status IN ('RECEIVED', 'TRIAGED', 'UNDER_INVESTIGATION', 'CAPA_PENDING', 'CLOSED')),
-    defect_description TEXT NOT NULL,
-    is_adverse_event BOOLEAN DEFAULT FALSE,
-    incident_date TIMESTAMP WITH TIME ZONE NOT NULL,
+    suggested_next_action TEXT,
+    initial_risk_assessment TEXT,
+    status VARCHAR(30) NOT NULL DEFAULT 'PENDING_TRIAGE'
+        CHECK (status IN ('PENDING_TRIAGE', 'READY_TO_COMMIT', 'COMMITTED')),
+    created_by UUID REFERENCES users(id) ON DELETE RESTRICT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 CREATE INDEX idx_complaints_number ON complaints(complaint_number);
+CREATE INDEX idx_complaints_batch ON complaints(batch_number);
 CREATE INDEX idx_complaints_status ON complaints(status);
-CREATE INDEX idx_complaints_batch ON complaints(batch_id);
 ```
 
-### 3.2 `ai_analyses` Table
-Stores output generated by LangGraph utilizing Groq's `gemma2-9b-it` and `llama-3.3-70b-versatile` models.
+### 3.2 `ocr_documents` Table
+Stores uploaded PDF/image complaint reports and extracted text.
 
 ```sql
-CREATE TABLE ai_analyses (
+CREATE TABLE ocr_documents (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id UUID REFERENCES complaints(id) ON DELETE CASCADE,
-    primary_model VARCHAR(50) NOT NULL DEFAULT 'llama-3.3-70b-versatile',
-    fast_model VARCHAR(50) NOT NULL DEFAULT 'gemma2-9b-it',
-    extracted_entities JSONB NOT NULL DEFAULT '{}'::jsonb,
-    ai_severity_rating VARCHAR(20) NOT NULL,
-    confidence_score FLOAT CHECK (confidence_score >= 0.0 AND confidence_score <= 1.0),
-    recommended_rca JSONB NOT NULL DEFAULT '[]'::jsonb,
-    recommended_capa JSONB NOT NULL DEFAULT '[]'::jsonb,
-    ae_flag_detected BOOLEAN DEFAULT FALSE,
-    executed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+    file_name VARCHAR(255) NOT NULL,
+    storage_path VARCHAR(500) NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    raw_extracted_text TEXT NOT NULL,
+    ocr_confidence FLOAT DEFAULT 1.0,
+    processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
-CREATE INDEX idx_ai_analyses_complaint ON ai_analyses(complaint_id);
-CREATE INDEX idx_ai_analyses_entities ON ai_analyses USING gin (extracted_entities);
+CREATE INDEX idx_ocr_complaint ON ocr_documents(complaint_id);
 ```
 
-### 3.3 `audit_logs` Table (Immutable 21 CFR Part 11 Ledger)
-This table is strictly **append-only**. UPDATE and DELETE privileges are revoked for application database roles.
+### 3.3 `copilot_edit_history` Table
+Tracks conversational edits made via AIVOA Copilot.
 
 ```sql
-CREATE TABLE audit_logs (
+CREATE TABLE copilot_edit_history (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    complaint_id UUID REFERENCES complaints(id) ON DELETE CASCADE,
     user_id UUID REFERENCES users(id) ON DELETE RESTRICT,
-    entity_name VARCHAR(50) NOT NULL,
-    entity_id UUID NOT NULL,
-    action_type VARCHAR(30) NOT NULL 
-        CHECK (action_type IN ('CREATE', 'UPDATE', 'E_SIGN_APPROVE', 'AI_EXECUTE', 'DELETE_ATTEMPT')),
-    old_state JSONB,
-    new_state JSONB,
-    change_reason TEXT NOT NULL,
-    ip_address VARCHAR(45) NOT NULL,
-    user_agent TEXT,
-    esign_signature_hash VARCHAR(128),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+    user_prompt TEXT NOT NULL,
+    target_fields_updated JSONB NOT NULL,
+    previous_values JSONB NOT NULL,
+    new_values JSONB NOT NULL,
+    risk_reevaluated BOOLEAN DEFAULT FALSE,
+    edited_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
-CREATE INDEX idx_audit_entity ON audit_logs(entity_name, entity_id);
-CREATE INDEX idx_audit_user ON audit_logs(user_id);
-CREATE INDEX idx_audit_created ON audit_logs(created_at);
+CREATE INDEX idx_copilot_edit_complaint ON copilot_edit_history(complaint_id);
 ```
 
 ---
 
-## 4. Alembic Database Migration Strategy
+## 4. Alembic Migration Setup
 
-### 4.1 Folder Structure
-Migrations will live in `backend/alembic/`:
-
-```
-backend/
-├── alembic.ini
-├── alembic/
-    ├── env.py
-    ├── script.py.mako
-    └── versions/
-        ├── 0001_initial_schema.py
-        ├── 0002_add_ai_analysis_jsonb.py
-        └── 0003_part11_audit_triggers.py
-```
-
-### 4.2 Alembic Command Execution Workflow
-
-1. **Generate Migration Script** (Auto-detect SQLAlchemy model updates):
-   ```bash
-   alembic revision --autogenerate -m "create_initial_pharma_tables"
-   ```
-
-2. **Apply Migrations**:
-   ```bash
-   alembic upgrade head
-   ```
-
-3. **Rollback Migration** (If required in staging):
-   ```bash
-   alembic downgrade -1
-   ```
-
----
-
-## 5. Security & Row Level Security (RLS) Policies
-
-Supabase Row Level Security (RLS) policies enforce data partitioning:
-
-- **Auditors**: Can execute `SELECT` across all tables, including `audit_logs`, but cannot execute `INSERT`, `UPDATE`, or `DELETE`.
-- **QA Lead**: Full access to update complaints and sign off on CAPA workflows.
-- **Application DB User**: Granted `SELECT` and `INSERT` on `audit_logs`, strictly denied `UPDATE` or `DELETE`.
+Alembic will generate migration `0002_add_ocr_and_copilot_edit_tables.py` to add `ocr_documents`, `copilot_edit_history`, and the expanded API & FDF form columns.

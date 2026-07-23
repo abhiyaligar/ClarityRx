@@ -1,94 +1,80 @@
 # Product Requirements Document (PRD)
-## AI-Powered Customer Complaint Management System (Pharma Tech)
+## AI-Powered Customer Complaint Management System (API & FDF Quality Assurance)
 
 ---
 
 ## 1. Executive Summary
 
-In pharmaceutical manufacturing, customer complaints range from minor packaging blemishes to critical drug quality defects and life-threatening adverse events. Today, quality assurance (QA) and regulatory compliance teams face manual bottlenecking in processing complaints, analyzing root causes, assigning CAPA (Corrective and Preventive Action) plans, and complying with stringent regulatory mandates such as **FDA 21 CFR Part 11**, **EU Annex 11**, and **GMP (Good Manufacturing Practice)** guidelines.
+In pharmaceutical manufacturing—specifically for **Active Pharmaceutical Ingredients (API)** and **Finished Dosage Forms (FDF)**—customer complaints range from minor packaging blemishes to critical drug quality defects, physical capsule discoloration, contamination, and life-threatening adverse events.
 
-This project delivers an **AI-Powered Customer Complaint Management System** tailored specifically for pharmaceutical manufacturers. Utilizing high-throughput, low-latency LLMs (`llama-3.3-70b-versatile` for complex context & reasoning and `gemma2-9b-it` for fast classification via Groq) orchestrated by **LangGraph**, the platform automates complaint ingestion, severity triage, root cause recommendation, adverse event detection, and CAPA workflow tracking, while maintaining 100% immutable audit logging and electronic signature support.
+This project delivers **AIVOA Copilot**, an **AI-Powered Customer Complaint Management System** tailored for pharmaceutical quality assurance. Featuring a split-screen workspace, the platform combines a structured **API & FDF Complaint Logging Form** with an interactive, conversational **LangGraph AI Copilot**.
 
----
-
-## 2. Objectives & Success Metrics
-
-### 2.1 Core Objectives
-- **Reduce Intake & Triage Time**: Cut initial complaint categorization time from hours to under 30 seconds.
-- **Ensure Compliance Integrity**: Enforce ALCOA+ (Attributable, Legible, Contemporaneous, Original, Accurate) compliance and 21 CFR Part 11 electronic records/signatures.
-- **Accelerate Pharmacovigilance Identification**: Instantly flag complaints containing suspected Adverse Events (AEs) for 15-day FDA reporting compliance.
-- **Drive Root Cause Efficiency**: Provide AI-driven recommendations based on historical batch records, deviation logs, and past CAPAs.
-
-### 2.2 Key Performance Indicators (KPIs)
-- **Mean Time to Close (MTTC)**: Reduction of complaint lifecycle duration by at least 45%.
-- **Classification Accuracy**: Over 95% alignment between AI initial triage and QA Lead final validation.
-- **Audit Readiness**: 100% trace-ability from customer submission -> AI reasoning -> CAPA execution -> Electronic signature sign-off.
+Key capabilities include:
+- **Simple OCR & Document Ingestion**: Upload PDF complaint reports or scanned customer emails for automatic text extraction.
+- **Conversational Field Editing & State Preservation**: Natural language field corrections (e.g., *"Sorry, the batch number is AMX240602"*) dynamically update specific form fields and trigger AI risk re-evaluations while leaving all other extracted details intact.
+- **21 CFR Part 11 & GxP Compliance**: Immutable audit trails and electronic signature sign-off before committing to the official **QMS Ledger**.
 
 ---
 
-## 3. User Personas & Permissions (RBAC)
+## 2. Workspace Layout & Form Specification (API & FDF QA Module)
 
-| Role | Persona Description | Core System Capabilities |
-| :--- | :--- | :--- |
-| **QA Intake Specialist** | Log complaints from hospitals, distributors, or patients. | Intake creation, document attachment, initial submission. |
-| **Quality Assurance (QA) Lead** | Reviews AI triage recommendations, assigns severity, approves RCA & CAPA plans. | Triage review, override authority, e-signature approval, CAPA assignment. |
-| **Pharmacovigilance (PV) Officer** | Monitors safety signals, manages adverse event escalations. | Review AE flags, export FDA Form 3500A (MedWatch) draft reports. |
-| **CAPA Owner / Investigator** | Conducts technical investigation on batch records, packaging, or lab tests. | Root cause logging, 5-Why analysis, action item execution. |
-| **Compliance Auditor (External/Internal)** | Reviews immutable logs during regulatory inspections. | Read-only access to full Audit Trails, verification logs, and history. |
+The primary intake view consists of a split-screen workspace:
+- **Left Panel**: Structured **Log Customer Complaint** form with real-time status badges (`Pending Triage` $\rightarrow$ `Ready to Commit` $\rightarrow$ `Committed to QMS Ledger`).
+- **Right Panel**: **AIVOA Copilot** (Chat interface powered by LangGraph with file attachment / dropzone).
 
----
+### 2.1 Form Structure & Sections
 
-## 4. Key Functional Requirements
+#### Section 1: Origin & Customer Details
+- **Complaint Source**: Dropdown / text input (e.g., Pharmacy, Hospital, Distributor, Direct Patient).
+- **Customer Name**: Text field (e.g., Apollo Pharmacy, St. Jude Hospital).
 
-### 4.1 Multi-Channel Complaint Ingestion
-- **Digital Form / Web Portal**: Structured complaint entry (Patient details, Product Name, Lot/Batch Number, Expiration Date, Complaint Description, Photos/Documents).
-- **Batch Record Auto-Link**: Automatic cross-referencing of Lot/Batch numbers with product manufacturing master records.
+#### Section 2: Product & Batch Identification
+- **Product Name (API/FDF)**: Text field (e.g., Amoxicillin Capsules, Paracetamol API).
+- **Product Strength**: Text field (e.g., 500 mg, 250 mg/5 mL).
+- **Batch / Lot Number**: Text field with validation against batch manufacturing records (e.g., AMX240602).
+- **Affected Quantity**: Text field (e.g., 12 capsules, 5 bottles).
+- **Manufacturing Date**: Date picker / extracted text (e.g., March 2026).
+- **Expiry Date**: Date picker / extracted text (e.g., February 2028).
 
-### 4.2 AI-Driven Automated Triage & Risk Categorization
-- **Severity Scoring**:
-  - **Critical**: Contamination, incorrect dosage, life-threatening adverse event, mislabeling of potent drug.
-  - **Major**: Damaged seals, missing package inserts, non-critical sub-potency, repeated minor packaging defects.
-  - **Minor**: Cosmetic box scuffs, external shipper damage without product container breach.
-- **Adverse Event (AE) Flagging**: Automated extraction of patient symptoms; automatic alert sent to Pharmacovigilance if FDA 15-day expedited reporting threshold is triggered.
-- **Groq Dual-LLM Strategy**:
-  - `gemma2-9b-it`: Fast structured extraction & initial classification.
-  - `llama-3.3-70b-versatile`: Deep contextual reasoning, historical complaint correlation, and RCA draft synthesis.
+#### Section 3: Facility & Material Impact
+- **Originating Site Block**: Dropdown (e.g., Manufacturing, Packaging Line 3, API Synthesis Block B).
+- **Impacted Non-Product Materials (NPM)**: Text field (e.g., Primary Packaging (Bottle), Blister Foil, Secondary Carton).
 
-### 4.3 Root Cause Analysis (RCA) & CAPA Workflow
-- **Ishikawa (Fishbone) & 5-Whys Template**: AI populates initial candidate root causes based on batch history and past complaints.
-- **CAPA Action Items**: Task assignment for containment, corrective action, and preventive action with mandatory duedates and escalations.
-- **Human-In-The-Loop Approval**: AI suggests actions, but final sign-off requires human QA e-signature.
+#### Section 4: Defect Analysis
+- **Complaint Category**: Categorical tag (e.g., Product Defect - Discoloration, Packaging Seal Failure, Ineffective Dosage).
+- **Complaint Description**: Synthesized formal QMS description of the defect incident.
 
-### 4.4 21 CFR Part 11 Compliance & Audit Trail
-- **Immutable Audit Logging**: Every field change, state transition, and AI interaction logs:
-  - Timestamp (UTC)
-  - User ID & Role
-  - Action Type (Create, Update, AI Suggestion, E-Sign Approval)
-  - Old Value vs. New Value
-  - Reason for Change
-- **Electronic Signatures**: Dual-factor authentication prompt (Password / PIN re-entry) with typed rationale before state changes to "Closed" or "CAPA Approved".
+#### Section 5: AI Copilot Risk Assessment (Card UI)
+- **Severity (Suggested)**: Highlighting badge (`Critical` - Red, `Major` - Amber, `Minor` - Blue).
+- **Suggested Next Action**: Action routing recommendation (e.g., *Route to QA Investigation & Issue Replacement*).
+- **Initial Risk Assessment**: Contextual narrative breakdown (e.g., *Potential moisture ingress or primary packaging seal failure leading to capsule discoloration*).
 
-### 4.5 Analytics & Compliance Dashboard
-- Complaint metrics grouped by Product Line, Batch Number, Manufacturing Site, and Defect Category.
-- Overdue CAPA tracker with automated email/in-app alert notifications.
-- Regulatory Inspection Mode: One-click export of complete complaint file (PDF/ZIP with audit hashes).
+#### Section 6: Action Footer
+- **Commit to QMS Ledger Button**: Final submission action requiring e-signature confirmation to seal the complaint in the audit ledger.
 
 ---
 
-## 5. Non-Functional Requirements
+## 3. Conversational Copilot & Interactive Editing Requirements
 
-- **Performance & Latency**: LLM inference processing complete within 3 seconds using Groq infrastructure.
-- **Security**: Data encrypted at rest (AES-256) and in transit (TLS 1.3). Supabase Row Level Security (RLS) enabled.
-- **Availability**: 99.9% uptime SLA.
-- **Data Integrity**: Zero hard deletes allowed. All records are soft-deleted or archived with version history.
+### 3.1 OCR Document Processing
+- Users can drag & drop or attach scanned PDF complaint forms, lab report images, or customer emails into the Copilot chat.
+- Simple OCR engine extracts text and feeds it directly to LangGraph for initial entity parsing and form pre-population.
+
+### 3.2 Conversational Field Editing (Edit Tool Mechanism)
+- Users can type natural language correction messages into the Copilot prompt at any stage during triage.
+- **Example Use Case**:
+  - *User Message*: *"Sorry, the batch number is XYZ1234."*
+  - *System Action*:
+    1. LangGraph `CopilotEditNode` parses intent and identifies target field `batch_number = "XYZ1234"`.
+    2. Modifies `batch_number` in state while **preserving all other populated fields** (Product Name, Customer Name, Affected Quantity, etc.).
+    3. Triggers targeted AI Risk Assessment re-evaluation if the batch change impacts risk profile (e.g., if `XYZ1234` is an active recalled lot).
+    4. Copilot responds with confirmation: *"Batch number updated to XYZ1234. AI Risk Assessment re-evaluated."*
 
 ---
 
-## 6. Document Roadmap & Architecture Alignment
+## 4. User Roles & Access Control (RBAC)
 
-This PRD is supported by specialized technical architectural specifications:
-- [system-architecture.md](file:///c:/Users/91974/Desktop/Auto_complaint/docs/system-architecture.md) — System Topology, Data Flow & Component Interaction.
-- [database-architecture.md](file:///c:/Users/91974/Desktop/Auto_complaint/docs/database-architecture.md) — Schema Design, Supabase Postgres & Alembic Strategy.
-- [backend-architecture.md](file:///c:/Users/91974/Desktop/Auto_complaint/docs/backend-architecture.md) — FastAPI Project Structure, Endpoints & Security.
-- [frontend-architecture.md](file:///c:/Users/91974/Desktop/Auto_complaint/docs/frontend-architecture.md) — React, Redux Toolkit & Inter Font UI Guidelines.
-- [ai-agent-architecture.md](file:///c:/Users/91974/Desktop/Auto_complaint/docs/ai-agent-architecture.md) — LangGraph Graph Nodes, Groq Dual-LLM Pipeline.
+- **QA Intake Specialist**: Uploads documents, initiates Copilot parsing, uses conversational edits to refine pre-filled fields.
+- **QA Lead**: Reviews AI Risk Assessment, executes electronic signature, and clicks **Commit to QMS Ledger**.
+- **PV Officer**: Receives automated escalations when adverse event flags are triggered.
+- **Auditor**: Full access to read-only complaint timelines, OCR source files, and edit audit trails.

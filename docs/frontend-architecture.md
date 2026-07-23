@@ -1,186 +1,128 @@
 # Frontend Architecture Specification
-## React + Redux Toolkit SPA & Design System
+## React + Redux Toolkit SPA & AIVOA Copilot UI Layout
 
 ---
 
 ## 1. Executive Summary
 
-The frontend application is a modern, high-performance **React Single Page Application (SPA)** using **Redux Toolkit** for state management. Designed for pharmaceutical quality control rooms and regulatory officers, the user interface prioritizes clarity, high readability, instant visual feedback, and seamless interactive AI triage workflows.
+The frontend architecture implements the split-screen **AIVOA Copilot** workspace layout matching the **API & FDF Quality Assurance Module** specifications.
 
-### Core Tech Stack:
-- **Framework**: React 18+ (Functional Components & Hooks)
-- **State Management**: Redux Toolkit (RTK) & RTK Query
-- **Typography**: Google Inter Font Family (`'Inter', sans-serif`)
-- **Styling**: Modern Vanilla CSS with CSS Custom Properties (Design System Tokens), Glassmorphism, Micro-animations, and Dark/Light pharma themes.
+The left panel displays the structured **Log Customer Complaint** form divided into 4 clear field sections, an **AI Copilot Risk Assessment Card**, and a **Commit to QMS Ledger** action footer. The right drawer hosts the interactive **AIVOA Copilot** chat powered by LangGraph, enabling document dropzone uploads and natural language form editing.
 
 ---
 
-## 2. Directory & Component Structure
+## 2. Split-Screen Layout Component Architecture
 
 ```
-frontend/
-├── public/
-│   ├── favicon.ico
-│   └── index.html               # Includes Google Inter font stylesheet links
-├── src/
-│   ├── assets/
-│   │   ├── icons/               # SVG Medical & Compliance Icons
-│   │   └── styles/
-│   │       ├── variables.css    # Color Tokens, Typography, Elevators
-│   │       ├── global.css       # Reset & Base Inter Font Styles
-│   │       └── components.css   # Reusable UI Component Styles
-│   ├── components/
-│   │   ├── common/
-│   │   │   ├── Button.jsx
-│   │   │   ├── Modal.jsx
-│   │   │   ├── Badge.jsx
-│   │   │   ├── ESignDialog.jsx   # 21 CFR Part 11 Electronic Signature Modal
-│   │   │   └── Skeleton.jsx     # Loading animations
-│   │   ├── layout/
-│   │   │   ├── Navbar.jsx
-│   │   │   ├── Sidebar.jsx
-│   │   │   └── MainLayout.jsx
-│   │   ├── complaints/
-│   │   │   ├── ComplaintCard.jsx
-│   │   │   ├── ComplaintForm.jsx
-│   │   │   └── ComplaintList.jsx
-│   │   ├── triage/
-│   │   │   ├── TriageWorkbench.jsx
-│   │   │   ├── AISeverityCard.jsx
-│   │   │   └── RCAFiveWhysTree.jsx
-│   │   ├── capa/
-│   │   │   ├── CAPAKanbanBoard.jsx
-│   │   │   └── ActionItemCard.jsx
-│   │   └── audit/
-│   │       └── AuditLogTable.jsx
-│   ├── store/
-│   │   ├── index.js             # Redux Store Configuration
-│   │   ├── slices/
-│   │   │   ├── authSlice.js      # User session & permissions
-│   │   │   ├── complaintSlice.js # Active complaints state
-│   │   │   ├── triageSlice.js    # AI Triage outputs & edits
-│   │   │   ├── capaSlice.js      # CAPA action items
-│   │   │   └── auditSlice.js     # Audit trail records
-│   │   └── services/
-│   │       └── apiSlice.js       # RTK Query API Client for Backend
-│   ├── pages/
-│   │   ├── DashboardPage.jsx
-│   │   ├── ComplaintsPage.jsx
-│   │   ├── TriagePage.jsx
-│   │   ├── CAPAPage.jsx
-│   │   ├── AuditTrailPage.jsx
-│   │   └── LoginPage.jsx
-│   ├── App.jsx
-│   └── main.jsx
++-------------------------------------------------------------+---------------------------------------+
+|  Log Customer Complaint                                    |  🧪 AIVOA Copilot                     |
+|  API & FDF Quality Assurance Module     [Pending Triage]   |  Drop complaint files or paste text   |
++-------------------------------------------------------------+---------------------------------------+
+| 1. ORIGIN & CUSTOMER DETAILS                                |  +----------------------------------+ |
+|  Complaint Source: [ Pharmacy               ]              |  | Ready to process new complaints. | |
+|  Customer Name:    [ Apollo Pharmacy        ]              |  +----------------------------------+ |
+|                                                             |                                       |
+| 2. PRODUCT & BATCH IDENTIFICATION                          |  +----------------------------------+ |
+|  Product Name: [ Amoxicillin Capsules ] Strength: [500 mg ] |  | User: Apollo Pharmacy reported...| |
+|  Batch/Lot No: [ AMX240602            ] Quantity: [12 caps] |  +----------------------------------+ |
+|  Mfg Date:     [ March 2026           ] Expiry:   [Feb 2028] |                                       |
+|                                                             |  +----------------------------------+ |
+| 3. FACILITY & MATERIAL IMPACT                               |  | Copilot: Complaint parsed...     | |
+|  Site Block:   [ Manufacturing        ]                    |  +----------------------------------+ |
+|  Impacted NPM: [ Primary Packaging (Bottle) ]               |                                       |
+|                                                             |                                       |
+| 4. DEFECT ANALYSIS                                         |                                       |
+|  Category:    [ Product Defect - Discoloration ]            |                                       |
+|  Description: [ Apollo Pharmacy reported 12 discolored...  ]|                                       |
+|                                                             |                                       |
+| +---------------------------------------------------------+ |                                       |
+| | 🛡️ AI Copilot Risk Assessment                           | |                                       |
+| | Severity: [ Major ] Next Action: [ Route to QA... ]     | |                                       |
+| | Initial Risk: Potential moisture ingress...             | |                                       |
+| +---------------------------------------------------------+ |                                       |
+|                                                             |  +----------------------------------+ |
+|  [                     Commit to QMS Ledger              ]  |  | 📎 Type message or paste...  [>] | |
++-------------------------------------------------------------+---------------------------------------+
 ```
 
 ---
 
-## 3. Typography & Design System Tokens
+## 3. Redux State Slice Design (`complaintSlice.js`)
 
-### 3.1 Font Setup (`index.html`)
-The application loads Google Inter font weights `300`, `400`, `500`, `600`, and `700`:
-
-```html
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-```
-
-### 3.2 CSS Color Tokens (`src/assets/styles/variables.css`)
-
-```css
-:root {
-    /* Font Family */
-    --font-family-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-
-    /* Base Palette - Clean Medical Slate */
-    --color-bg-primary: hsl(220, 25%, 97%);
-    --color-bg-surface: hsl(0, 0%, 100%);
-    --color-bg-glass: rgba(255, 255, 255, 0.85);
-
-    /* Text Colors */
-    --color-text-main: hsl(220, 35%, 15%);
-    --color-text-secondary: hsl(220, 15%, 45%);
-    --color-text-muted: hsl(220, 10%, 65%);
-
-    /* Pharma Compliance Badges & Alerts */
-    --color-critical-red: hsl(355, 85%, 55%);
-    --color-critical-bg: hsl(355, 100%, 96%);
-    
-    --color-major-amber: hsl(38, 92%, 50%);
-    --color-major-bg: hsl(38, 100%, 96%);
-
-    --color-minor-blue: hsl(210, 85%, 55%);
-    --color-minor-bg: hsl(210, 100%, 96%);
-
-    --color-emerald-success: hsl(155, 70%, 40%);
-    --color-emerald-bg: hsl(155, 75%, 95%);
-
-    /* Primary Pharma Accent */
-    --color-primary: hsl(225, 75%, 56%);
-    --color-primary-hover: hsl(225, 75%, 48%);
-
-    /* Glassmorphism & Shadow Elevators */
-    --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.04);
-    --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.08);
-    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
-    --glass-backdrop-filter: blur(12px);
-    --border-subtle: 1px solid hsl(220, 20%, 90%);
-}
-
-/* Dark Mode Support */
-[data-theme="dark"] {
-    --color-bg-primary: hsl(222, 28%, 10%);
-    --color-bg-surface: hsl(222, 25%, 14%);
-    --color-bg-glass: rgba(26, 32, 44, 0.85);
-    --color-text-main: hsl(220, 25%, 95%);
-    --color-text-secondary: hsl(220, 15%, 70%);
-    --border-subtle: 1px solid hsl(222, 20%, 22%);
-}
-```
-
----
-
-## 4. Redux Store Architecture (`src/store/`)
+Redux Toolkit manages form state allowing both direct input field typing and AI Copilot conversational updates without losing unedited form fields.
 
 ```javascript
-// src/store/index.js
-import { configureStore } from '@reduxjs/toolkit';
-import authReducer from './slices/authSlice';
-import complaintReducer from './slices/complaintSlice';
-import triageReducer from './slices/triageSlice';
-import capaReducer from './slices/capaSlice';
-import auditReducer from './slices/auditSlice';
-import { apiSlice } from './services/apiSlice';
+// src/store/slices/complaintSlice.js
+import { createSlice } from '@reduxjs/toolkit';
 
-export const store = configureStore({
-  reducer: {
-    auth: authReducer,
-    complaints: complaintReducer,
-    triage: triageReducer,
-    capa: capaReducer,
-    audit: auditReducer,
-    [apiSlice.reducerPath]: apiSlice.reducer,
+const initialState = {
+  status: 'PENDING_TRIAGE', // PENDING_TRIAGE | READY_TO_COMMIT | COMMITTED
+  formData: {
+    complaintSource: '',
+    customerName: '',
+    productName: '',
+    productStrength: '',
+    batchNumber: '',
+    affectedQuantity: '',
+    manufacturingDate: '',
+    expiryDate: '',
+    originatingSiteBlock: '',
+    impactedNpm: '',
+    complaintCategory: '',
+    complaintDescription: '',
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(apiSlice.middleware),
+  riskAssessment: {
+    severity: 'Pending',
+    suggestedNextAction: 'Awaiting AI extraction...',
+    initialRiskAssessment: 'AI will analyze defect narrative...',
+  },
+  copilotMessages: [
+    {
+      id: 1,
+      sender: 'copilot',
+      text: 'Ready to process new complaints. You can paste the raw email from the customer, or upload a PDF of the complaint report. I will extract the data and run the initial risk assessment.',
+    },
+  ],
+  isProcessing: false,
+};
+
+const complaintSlice = createSlice({
+  name: 'complaint',
+  initialState,
+  reducers: {
+    updateField: (state, action) => {
+      const { field, value } = action.payload;
+      state.formData[field] = value;
+    },
+    // Used when AI Copilot edits specific fields (State Preservation)
+    patchCopilotFields: (state, action) => {
+      const { updatedFields, newRiskAssessment, message } = action.payload;
+      state.formData = { ...state.formData, ...updatedFields };
+      if (newRiskAssessment) {
+        state.riskAssessment = newRiskAssessment;
+      }
+      state.status = 'READY_TO_COMMIT';
+      if (message) {
+        state.copilotMessages.push({ sender: 'copilot', text: message });
+      }
+    },
+    addCopilotUserMessage: (state, action) => {
+      state.copilotMessages.push({ sender: 'user', text: action.payload });
+    },
+  },
 });
+
+export const { updateField, patchCopilotFields, addCopilotUserMessage } = complaintSlice.actions;
+export default complaintSlice.reducer;
 ```
 
 ---
 
-## 5. Critical UI Components
+## 4. Key UI Features & Interactivity
 
-### 5.1 Triage Workbench (`TriageWorkbench.jsx`)
-- Displays real-time streaming analysis cards from LangGraph (`gemma2-9b-it` fast entity extraction + `llama-3.3-70b-versatile` deep root cause reasoning).
-- Interactive overrides allowing QA Leads to adjust severity ratings with required rationale.
-
-### 5.2 21 CFR Part 11 Electronic Signature Modal (`ESignDialog.jsx`)
-- Renders when approving triage, finalizing CAPAs, or closing complaints.
-- Prompts user to re-enter password, select signature role ("I approve this complaint triage as QA Lead"), and enter typed justification.
-- Generates SHA-256 signature payload sent to FastAPI backend audit interceptor.
-
-### 5.3 Immutable Audit Trail Viewer (`AuditLogTable.jsx`)
-- Color-coded action logs (`CREATE`: Emerald, `E_SIGN_APPROVE`: Purple, `AI_EXECUTE`: Cyan).
-- JSON diff drawer showing exact before-and-after state changes for regulatory inspection.
+1. **Awaiting AI Extraction Placeholders**: Empty fields display formatted placeholder text (*"Awaiting AI extraction..."*) until OCR or text ingestion completes.
+2. **Dynamic Risk Badge Rendering**:
+   - `Critical`: Red pill badge (`hsl(355, 85%, 55%)`)
+   - `Major`: Amber pill badge (`hsl(38, 92%, 50%)`)
+   - `Minor`: Blue pill badge (`hsl(210, 85%, 55%)`)
+3. **Commit to QMS Ledger Action**: High-visibility primary button trigger opening the 21 CFR Part 11 Electronic Signature dialog modal.
