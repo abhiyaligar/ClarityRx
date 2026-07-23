@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.complaints import router as complaints_router
+from app.api.v1.ocr import router as ocr_router
 
 app = FastAPI(
     title="Pharma AI Customer Complaint Management API",
@@ -22,6 +23,7 @@ app.add_middleware(
 # ─── Routers ─────────────────────────────────────────────────────────────────
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(complaints_router, prefix="/api/v1")
+app.include_router(ocr_router, prefix="/api/v1")
 
 
 # ─── Root Endpoints ──────────────────────────────────────────────────────────
