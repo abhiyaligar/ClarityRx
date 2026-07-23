@@ -1,8 +1,18 @@
+import { useState } from "react";
 import Navbar from "../components/Navbar";
 import ComplaintForm from "../components/ComplaintForm";
 import CopilotDrawer from "../components/CopilotDrawer";
+import ESignModal from "../components/ESignModal";
 
 export default function DashboardPage() {
+  const [showEsmSign, setShowEsmSign] = useState(false);
+
+  const handleCommit = () => setShowEsmSign(true);
+  const handleESignConfirm = async ({ email, password, reason }) => {
+    // Wired in Phase 7 — commits complaint with e-signature payload
+    setShowEsmSign(false);
+  };
+
   return (
     <div className="h-screen flex flex-col bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 font-sans overflow-hidden">
       <Navbar />
@@ -20,7 +30,7 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <ComplaintForm />
+            <ComplaintForm onCommit={handleCommit} />
           </div>
         </div>
 
@@ -28,6 +38,13 @@ export default function DashboardPage() {
           <CopilotDrawer />
         </div>
       </div>
+
+      <ESignModal
+        open={showEsmSign}
+        onClose={() => setShowEsmSign(false)}
+        onConfirm={handleESignConfirm}
+        saving={false}
+      />
     </div>
   );
 }

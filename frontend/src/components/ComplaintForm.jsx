@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
-  AlertTriangle, Building2, Calendar, FlaskConical,
-  Package, Pill, User,
+  AlertTriangle, Building2, Pill, User,
 } from "lucide-react";
 import RiskAssessmentCard from "./RiskAssessmentCard";
+import { createComplaint, setFormField } from "../store/slices/complaintSlice";
 
 const SOURCES = ["Pharmacy", "Hospital", "Distributor", "Direct Patient", "Wholesaler"];
 const CATEGORIES = [
@@ -24,27 +23,30 @@ const SITE_BLOCKS = [
   "Warehouse",
 ];
 
-export default function ComplaintForm() {
+export default function ComplaintForm({ onCommit }) {
   const dispatch = useDispatch();
-  const { user } = useSelector((s) => s.auth);
-
-  const [form, setForm] = useState({
-    complaintSource: "",
-    customerName: "",
-    productName: "",
-    productStrength: "",
-    batchNumber: "",
-    affectedQuantity: "",
-    manufacturingDate: "",
-    expiryDate: "",
-    originatingSiteBlock: "",
-    impactedNpm: "",
-    complaintCategory: "",
-    complaintDescription: "",
-  });
+  const { form, currentId, saving, error } = useSelector((s) => s.complaint);
 
   const handleChange = (field) => (e) => {
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    dispatch(setFormField({ field, value: e.target.value }));
+  };
+
+  const handleSaveDraft = async () => {
+    const payload = {
+      product_name: form.productName,
+      batch_number: form.batchNumber,
+      complaint_description: form.complaintDescription,
+      complaint_source: form.complaintSource || null,
+      customer_name: form.customerName || null,
+      product_strength: form.productStrength || null,
+      affected_quantity: form.affectedQuantity || null,
+      manufacturing_date: form.manufacturingDate || null,
+      expiry_date: form.expiryDate || null,
+      originating_site_block: form.originatingSiteBlock || null,
+      impacted_npm: form.impactedNpm || null,
+      complaint_category: form.complaintCategory || null,
+    };
+    dispatch(createComplaint(payload));
   };
 
   const sections = [
@@ -161,6 +163,12 @@ export default function ComplaintForm() {
 
   return (
     <div className="space-y-5">
+      {error && (
+        <div className="border border-red-500/30 bg-red-500/10 rounded-xl px-4 py-3 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
       {sections.map((section) => (
         <div key={section.title} className="border border-white/10 rounded-xl p-5 bg-white/[0.03]">
           <div className="flex items-center gap-2 mb-4">
@@ -190,18 +198,37 @@ export default function ComplaintForm() {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            onClick={onCommit}
+            disabled={!currentId || saving}
             className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-3 rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Commit to QMS Ledger
           </button>
           <button
             type="button"
-            className="px-6 py-3 border border-white/10 text-slate-300 hover:text-white hover:bg-white/5 text-sm font-medium rounded-xl transition-all duration-200"
+            onClick={handleSaveDraft}
+            disabled={saving}
+            className="px-6 py-3 border border-white/10 text-slate-300 hover:text-white hover:bg-white/5 text-sm font-medium rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Save Draft
+            {saving ? (
+              <>
+                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Saving...
+              </>
+            ) : (
+              "Save Draft"
+            )}
           </button>
         </div>
-        <p className="text-[11px] text-slate-600 text-center mt-2">
+        {currentId && (
+          <p className="text-[11px] text-emerald-500/80 text-center mt-2">
+            Draft saved · #{currentId.slice(0, 8)}
+          </p>
+        )}
+        <p className="text-[11px] text-slate-600 text-center mt-1">
           Protected under 21 CFR Part 11 · Electronic Signature Required
         </p>
       </div>
