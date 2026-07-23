@@ -69,5 +69,5 @@ async def process_copilot(
         suggested_next_action=next_action,
         initial_risk_assessment=risk,
         copilot_response=final_state.get("copilot_response"),
-        updated_fields=final_state.get("updated_fields") or list(final_state.get("extracted_entities", {}).keys() or []),
+        updated_fields=final_state.get("updated_fields") or (list((final_state.get("extracted_entities") or {}).keys()) if final_state.get("extracted_entities") else []),
     )
