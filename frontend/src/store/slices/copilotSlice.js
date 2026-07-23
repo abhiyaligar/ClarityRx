@@ -49,13 +49,15 @@ export const processCopilot = createAsyncThunk(
       for (const [field, value] of Object.entries(camelForm)) {
         dispatch(setFormField({ field, value }));
       }
-      dispatch(
-        setRiskAssessment({
-          severity: data.severity,
-          suggested_next_action: data.suggested_next_action,
-          initial_risk_assessment: data.initial_risk_assessment,
-        })
-      );
+      if (data.severity || data.suggested_next_action || data.initial_risk_assessment) {
+        dispatch(
+          setRiskAssessment({
+            severity: data.severity,
+            suggested_next_action: data.suggested_next_action,
+            initial_risk_assessment: data.initial_risk_assessment,
+          })
+        );
+      }
       return {
         severity: data.severity,
         suggested_next_action: data.suggested_next_action,

@@ -15,6 +15,26 @@ from app.schemas.agent import CopilotProcessRequest, CopilotProcessResponse
 
 router = APIRouter(prefix="/copilot", tags=["Copilot"])
 
+REQUIRED_FIELDS = {"product_name", "batch_number", "complaint_description"}
+
+GREETING_KEYWORDS = {"hey", "hi", "hello", "what", "how", "who", "test", "help", ""}
+
+
+def _is_vague_input(text: str | None) -> bool:
+    if not text:
+        return False
+    cleaned = text.strip().lower().rstrip("?!.")
+    return cleaned in GREETING_KEYWORDS
+
+
+def _missing_fields(form: dict[str, Any]) -> list[str]:
+    missing = []
+    for field in REQUIRED_FIELDS:
+        val = form.get(field)
+        if not val or str(val).strip().lower() in ("pending", "null", "none", ""):
+            missing.append(field)
+    return missing
+
 
 @router.post("/process", response_model=CopilotProcessResponse)
 async def process_copilot(
@@ -33,21 +53,36 @@ async def process_copilot(
         )
 
     current_form = payload.current_form_state or {}
+    raw_text = payload.raw_text
+    user_prompt = payload.user_prompt
 
-    initial_state = {
-        "raw_text": payload.raw_text,
-        "user_prompt": payload.user_prompt,
-        "form_data": current_form,
-        "extracted_entities": None,
-        "edit_delta": None,
-        "updated_fields": None,
-        "severity": None,
-        "suggested_next_action": None,
-        "initial_risk_assessment": None,
-        "copilot_response": None,
-    }
+    input_text = raw_text or user_prompt or ""
+    if _is_vague_input(input_text):
+        return CopilotProcessResponse(
+            updated_form_state=current_form,
+            copilot_response="Please provide complaint details such as product name, batch number, complaint source, and a description of the issue. I need specific information to extract and process the complaint.",
+        )
 
-    final_state = await agent_graph.ainvoke(initial_state)
+    try:
+        initial_state = {
+            "raw_text": raw_text,
+            "user_prompt": user_prompt,
+            "form_data": current_form,
+            "extracted_entities": None,
+            "edit_delta": None,
+            "updated_fields": None,
+            "severity": None,
+            "suggested_next_action": None,
+            "initial_risk_assessment": None,
+            "copilot_response": None,
+        }
+
+        final_state = await agent_graph.ainvoke(initial_state)
+    except Exception:
+        return CopilotProcessResponse(
+            updated_form_state=current_form,
+            copilot_response="I encountered an error while processing your request. Please make sure your input contains clear complaint details like product name, batch number, and a description of the issue.",
+        )
 
     merged_form = {**current_form}
 
@@ -60,6 +95,20 @@ async def process_copilot(
     severity = final_state.get("severity") or complaint.severity
     next_action = final_state.get("suggested_next_action") or complaint.suggested_next_action
     risk = final_state.get("initial_risk_assessment") or complaint.initial_risk_assessment
+
+    missing = _missing_fields(merged_form)
+    response_parts = []
+    if final_state.get("copilot_response"):
+        response_parts.append(final_state["copilot_response"])
+    if missing:
+        field_names = {
+            "product_name": "Product Name",
+            "batch_number": "Batch / Lot Number",
+            "complaint_description": "Complaint Description",
+        }
+        labels = [field_names.get(f, f.replace("_", " ").title()) for f in missing]
+        response_parts.append(f"Missing required field{'s' if len(labels) > 1 else ''}: {', '.join(labels)}. Please provide these details.")
+    copilot_response = " ".join(response_parts) if response_parts else None
 
     DATE_FIELDS = {"manufacturing_date", "expiry_date"}
 
@@ -118,6 +167,6 @@ async def process_copilot(
         severity=severity,
         suggested_next_action=next_action,
         initial_risk_assessment=risk,
-        copilot_response=final_state.get("copilot_response"),
+        copilot_response=copilot_response,
         updated_fields=final_state.get("updated_fields") or (list((final_state.get("extracted_entities") or {}).keys()) if final_state.get("extracted_entities") else []),
     )

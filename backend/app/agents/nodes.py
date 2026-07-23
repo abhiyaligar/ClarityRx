@@ -80,12 +80,27 @@ Rules:
     return {"extracted_entities": filtered}
 
 
+GREETING_WORDS = {"hey", "hi", "hello", "thanks", "ok", "okay", "yes", "no", "what", "who", "how"}
+
+
 async def copilot_edit_node(state: dict[str, Any]) -> dict[str, Any]:
     user_prompt = state.get("user_prompt", "")
     current_form = state.get("form_data", {})
 
     if not user_prompt:
         return {"edit_delta": {}, "updated_fields": [], "copilot_response": "No edit instruction provided."}
+
+    cleaned = user_prompt.strip().lower().rstrip("?!.")
+    words = cleaned.split()
+    if len(words) <= 3 and any(w in GREETING_WORDS for w in words):
+        if not current_form or all(
+            str(v).strip().lower() in ("pending", "", "null", "none") for v in current_form.values()
+        ):
+            return {
+                "edit_delta": {},
+                "updated_fields": [],
+                "copilot_response": "Please provide complaint details such as product name, batch number, and a description of the issue so I can help process the complaint.",
+            }
 
     system_prompt = f"""You are an AI assistant for a Pharma QMS Complaint System.
 
@@ -116,7 +131,12 @@ Do NOT include fields that remain unchanged."""
     filtered_delta = {k: v for k, v in delta.items() if k in FIELD_KEYS and v}
     updated_keys = list(filtered_delta.keys())
 
-    reply = f"Updated {', '.join(updated_keys)} while keeping existing complaint information." if updated_keys else "No fields were identified for update."
+    if not updated_keys and len(words) <= 3:
+        reply = "I didn't understand that. Please specify which field to update, for example: \"Change batch number to XYZ1234\"."
+    elif updated_keys:
+        reply = f"Updated {', '.join(updated_keys)} while keeping existing complaint information."
+    else:
+        reply = "No fields were identified for update."
 
     return {
         "edit_delta": filtered_delta,
