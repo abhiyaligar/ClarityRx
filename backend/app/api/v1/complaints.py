@@ -30,30 +30,42 @@ async def generate_complaint_number(db: AsyncSession) -> str:
     return f"CMP-{count + 1:06d}"
 
 
+PLACEHOLDER_VALUES = {"pending", ""}
+
+
+def _is_placeholder(val: str | None) -> bool:
+    return val is None or val.strip().lower() in PLACEHOLDER_VALUES
+
+
 @router.post("", response_model=ComplaintResponse, status_code=status.HTTP_201_CREATED)
 async def create_complaint(
     payload: ComplaintCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    uniqueness_hash = compute_uniqueness_hash(
-        customer_name=payload.customer_name,
-        complaint_source=payload.complaint_source,
-        product_name=payload.product_name,
-        batch_number=payload.batch_number,
-        affected_quantity=payload.affected_quantity,
-        manufacturing_date=payload.manufacturing_date,
-        expiry_date=payload.expiry_date,
+    has_real_data = not (
+        _is_placeholder(payload.product_name) or _is_placeholder(payload.batch_number)
     )
 
-    existing = await db.execute(
-        select(Complaint).where(Complaint.uniqueness_hash == uniqueness_hash)
-    )
-    if existing.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A complaint with matching fields already exists.",
+    uniqueness_hash = None
+    if has_real_data:
+        uniqueness_hash = compute_uniqueness_hash(
+            customer_name=payload.customer_name,
+            complaint_source=payload.complaint_source,
+            product_name=payload.product_name,
+            batch_number=payload.batch_number,
+            affected_quantity=payload.affected_quantity,
+            manufacturing_date=payload.manufacturing_date,
+            expiry_date=payload.expiry_date,
         )
+        existing = await db.execute(
+            select(Complaint).where(Complaint.uniqueness_hash == uniqueness_hash)
+        )
+        if existing.scalar_one_or_none():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A complaint with matching fields already exists.",
+            )
 
     complaint_number = await generate_complaint_number(db)
     complaint = Complaint(
@@ -173,27 +185,35 @@ async def update_complaint(
 
     HASH_FIELDS = {"customer_name", "complaint_source", "product_name", "batch_number", "affected_quantity", "manufacturing_date", "expiry_date"}
     if HASH_FIELDS & update_data.keys():
-        new_hash = compute_uniqueness_hash(
-            customer_name=update_data.get("customer_name", complaint.customer_name),
-            complaint_source=update_data.get("complaint_source", complaint.complaint_source),
-            product_name=update_data.get("product_name", complaint.product_name),
-            batch_number=update_data.get("batch_number", complaint.batch_number),
-            affected_quantity=update_data.get("affected_quantity", complaint.affected_quantity),
-            manufacturing_date=update_data.get("manufacturing_date", complaint.manufacturing_date),
-            expiry_date=update_data.get("expiry_date", complaint.expiry_date),
+        final_product = update_data.get("product_name", complaint.product_name)
+        final_batch = update_data.get("batch_number", complaint.batch_number)
+        has_real_data = not (
+            _is_placeholder(final_product) or _is_placeholder(final_batch)
         )
-        dup = await db.execute(
-            select(Complaint).where(
-                Complaint.uniqueness_hash == new_hash,
-                Complaint.id != complaint_id,
+        if has_real_data:
+            new_hash = compute_uniqueness_hash(
+                customer_name=update_data.get("customer_name", complaint.customer_name),
+                complaint_source=update_data.get("complaint_source", complaint.complaint_source),
+                product_name=final_product,
+                batch_number=final_batch,
+                affected_quantity=update_data.get("affected_quantity", complaint.affected_quantity),
+                manufacturing_date=update_data.get("manufacturing_date", complaint.manufacturing_date),
+                expiry_date=update_data.get("expiry_date", complaint.expiry_date),
             )
-        )
-        if dup.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="A complaint with matching fields already exists.",
+            dup = await db.execute(
+                select(Complaint).where(
+                    Complaint.uniqueness_hash == new_hash,
+                    Complaint.id != complaint_id,
+                )
             )
-        update_data["uniqueness_hash"] = new_hash
+            if dup.scalar_one_or_none():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A complaint with matching fields already exists.",
+                )
+            update_data["uniqueness_hash"] = new_hash
+        else:
+            update_data["uniqueness_hash"] = None
 
     if "status" in update_data and update_data["status"] is not None:
         if update_data["status"] not in VALID_STATUSES:

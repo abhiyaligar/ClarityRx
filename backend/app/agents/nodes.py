@@ -13,8 +13,8 @@ EXTRACTION_MODEL = DEEP_MODEL
 
 FORM_FIELD_DESCRIPTIONS = {
     "complaint_source": "Complaint Source (Pharmacy, Hospital, Distributor, Direct Patient, Wholesaler)",
-    "customer_name": "Customer Name",
-    "product_name": "Product Name",
+    "customer_name": "Customer Name (the pharmacy, hospital, or person who reported the complaint; e.g. 'Apollo Pharmacy', 'St. Jude Hospital')",
+    "product_name": "Product Name (e.g. 'Amoxicillin Capsules', 'Paracetamol API')",
     "product_strength": "Product Strength (e.g. 500 mg)",
     "batch_number": "Batch / Lot Number",
     "affected_quantity": "Affected Quantity (e.g. 12 capsules)",
@@ -49,15 +49,16 @@ Raw text:
 Rules:
 - Output EXACTLY these 12 keys in your JSON: {json.dumps(list(FORM_FIELD_DESCRIPTIONS.keys()))}
 - Never skip a key. Never rename a key. Never add extra keys.
+- Look for label-value pairs in the text like "Customer Name: Apollo Pharmacy" or "Batch: AMX2204568".
 - batch_number: copy verbatim from text. Example: "AMX2204568"
-- complaint_source: infer. "Pharmacy" if pharmacy or customer, "Hospital" if hospital, etc.
-- customer_name: the reporting entity. Example: "Apollo Pharmacy"
-- product_name: the product name. Example: "Newtel-H"
-- product_strength: the strength. Example: "500mg"
-- expiry_date: YYYY-MM-DD format if a date is mentioned or can be computed.
-- complaint_description: a 5-10 word summary of the defect.
-- Use null — not empty string, not "null" string — for missing values.
-- Return ONLY the JSON object, no other text."""
+- complaint_source: infer from context. "Pharmacy" if the reporter is a pharmacy, "Hospital" if hospital, etc.
+- customer_name: always extract the full name after labels like "Customer Name", "Reported By", "Customer", "Pharmacy Name". Example: "Apollo Pharmacy". If not found, use null.
+- product_name: the product name. Example: "Amoxicillin Capsules"
+- product_strength: the strength. Example: "500 mg"
+- manufacturing_date and expiry_date: output in YYYY-MM-DD format.
+- complaint_description: a concise 5-10 word summary of the defect described.
+- Use null — not empty string, not "null" string — for any field you truly cannot determine.
+- Return ONLY the JSON object, no other text or markdown."""
 
     response = await groq_client.chat.completions.create(
         model=EXTRACTION_MODEL,

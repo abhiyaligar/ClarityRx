@@ -7,22 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.auth import get_current_user
 from app.db.session import get_db
 from app.models.complaint import Complaint
-from app.models.ocr_document import OcrDocument
 from app.models.user import User
-from app.schemas.ocr import OcrDocumentResponse, OcrProcessResponse
+from app.schemas.ocr import OcrProcessResponse
 from app.services.ocr_service import extract_text_from_file
 
 router = APIRouter(prefix="/ocr", tags=["OCR"])
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
-ALLOWED_MIME_TYPES = {
-    "application/pdf",
-    "image/png",
-    "image/jpeg",
-    "image/jpg",
-    "image/tiff",
-    "image/bmp",
-}
 
 
 @router.post("/process", response_model=OcrProcessResponse)
@@ -48,9 +39,6 @@ async def process_ocr(
             detail="Filename is required.",
         )
 
-    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-    mime_type = file.content_type or f"application/{ext}"
-
     contents = await file.read()
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(
@@ -60,18 +48,7 @@ async def process_ocr(
 
     extracted_text = extract_text_from_file(contents, file.filename)
 
-    doc = OcrDocument(
-        complaint_id=complaint_id,
-        file_name=file.filename,
-        mime_type=mime_type,
-        raw_extracted_text=extracted_text,
-    )
-    db.add(doc)
-    await db.commit()
-    await db.refresh(doc)
-
     return OcrProcessResponse(
-        document=OcrDocumentResponse.model_validate(doc),
         extracted_text=extracted_text,
         word_count=len(extracted_text.split()),
     )

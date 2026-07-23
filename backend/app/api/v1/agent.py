@@ -137,27 +137,32 @@ async def process_copilot(
 
     HASH_FIELDS = {"customer_name", "complaint_source", "product_name", "batch_number", "affected_quantity", "manufacturing_date", "expiry_date"}
     if changed and HASH_FIELDS & set(merged_form.keys()):
-        new_hash = compute_uniqueness_hash(
-            customer_name=complaint.customer_name,
-            complaint_source=complaint.complaint_source,
-            product_name=complaint.product_name,
-            batch_number=complaint.batch_number,
-            affected_quantity=complaint.affected_quantity,
-            manufacturing_date=complaint.manufacturing_date,
-            expiry_date=complaint.expiry_date,
+        has_real_data = not (
+            not complaint.product_name or complaint.product_name.strip().lower() == "pending"
+            or not complaint.batch_number or complaint.batch_number.strip().lower() == "pending"
         )
-        dup = await db.execute(
-            select(Complaint).where(
-                Complaint.uniqueness_hash == new_hash,
-                Complaint.id != complaint.id,
+        if has_real_data:
+            new_hash = compute_uniqueness_hash(
+                customer_name=complaint.customer_name,
+                complaint_source=complaint.complaint_source,
+                product_name=complaint.product_name,
+                batch_number=complaint.batch_number,
+                affected_quantity=complaint.affected_quantity,
+                manufacturing_date=complaint.manufacturing_date,
+                expiry_date=complaint.expiry_date,
             )
-        )
-        if dup.scalar_one_or_none():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="A complaint with matching fields already exists.",
+            dup = await db.execute(
+                select(Complaint).where(
+                    Complaint.uniqueness_hash == new_hash,
+                    Complaint.id != complaint.id,
+                )
             )
-        complaint.uniqueness_hash = new_hash
+            if dup.scalar_one_or_none():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A complaint with matching fields already exists.",
+                )
+            complaint.uniqueness_hash = new_hash
 
     if changed:
         await db.commit()

@@ -72,20 +72,38 @@ export default function CopilotDrawer() {
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (!file || !currentId) return;
+    if (!file) return;
     setUploading(true);
+    let cid = currentId;
+    if (!cid) {
+      try {
+        const result = await dispatch(
+          createComplaint({
+            product_name: "Pending",
+            batch_number: "Pending",
+            complaint_description: `OCR upload: ${file.name}`,
+          })
+        ).unwrap();
+        cid = result.id;
+      } catch {
+        dispatch(addAssistantMessage("Could not create complaint draft for OCR upload."));
+        setUploading(false);
+        e.target.value = "";
+        return;
+      }
+    }
     try {
-      const result = await complaintService.processOcr(currentId, file);
+      const result = await complaintService.processOcr(cid, file);
       dispatch(addUserMessage(`[Uploaded: ${file.name}]`));
       dispatch(
         processCopilot({
-          complaint_id: currentId,
+          complaint_id: cid,
           raw_text: result.extracted_text,
           current_form_state: form,
         })
       );
     } catch {
-      dispatch(addUserMessage("Upload failed. Please try again."));
+      dispatch(addAssistantMessage("Upload failed. Please try again."));
     } finally {
       setUploading(false);
       e.target.value = "";

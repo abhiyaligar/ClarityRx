@@ -1,0 +1,17 @@
+CUSTOMER COMPLAINT REPORT
+==========================
+Complaint Source:     Pharmacy
+Customer Name:       Apollo Pharmacy
+
+Product Name:        Amoxicillin Capsules
+Product Strength:    500 mg
+Batch / Lot Number:  AMX2204568
+Affected Quantity:   12 capsules
+Manufacturing Date:  2025-08-15
+Expiry Date:         2027-08-14
+
+Originating Site:    Manufacturing Block A
+Impacted NPM:        Primary Packaging (Blister Foil)
+
+Complaint Category:  Product Defect - Discoloration
+Complaint Description: Apollo Pharmacy reported 12 discolored capsules found in batch AMX2204568. Capsules showed brown spots on the shell surface, indicating possible moisture ingress or packaging seal failure.
