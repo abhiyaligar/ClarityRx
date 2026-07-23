@@ -25,7 +25,7 @@ const SITE_BLOCKS = [
 
 export default function ComplaintForm({ onCommit }) {
   const dispatch = useDispatch();
-  const { form, currentId, saving, error } = useSelector((s) => s.complaint);
+  const { form, currentId, saving, error, severity, suggestedNextAction, initialRiskAssessment } = useSelector((s) => s.complaint);
 
   const handleChange = (field) => (e) => {
     dispatch(setFormField({ field, value: e.target.value }));
@@ -192,7 +192,7 @@ export default function ComplaintForm({ onCommit }) {
         </div>
       ))}
 
-      <RiskAssessmentCard />
+      <RiskAssessmentCard severity={severity} nextAction={suggestedNextAction} assessment={initialRiskAssessment} />
 
       <div className="border border-white/10 rounded-xl p-5 bg-white/[0.03]">
         <div className="flex items-center gap-3">

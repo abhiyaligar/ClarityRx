@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { copilotService } from "../../services/copilotService";
-import { setFormField } from "./complaintSlice";
+import { setFormField, setRiskAssessment } from "./complaintSlice";
 
 const SNAKE_TO_CAMEL = {
   complaint_source: "complaintSource",
@@ -49,6 +49,13 @@ export const processCopilot = createAsyncThunk(
       for (const [field, value] of Object.entries(camelForm)) {
         dispatch(setFormField({ field, value }));
       }
+      dispatch(
+        setRiskAssessment({
+          severity: data.severity,
+          suggested_next_action: data.suggested_next_action,
+          initial_risk_assessment: data.initial_risk_assessment,
+        })
+      );
       return {
         severity: data.severity,
         suggested_next_action: data.suggested_next_action,

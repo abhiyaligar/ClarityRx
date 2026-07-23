@@ -118,6 +118,11 @@ const complaintSlice = createSlice({
     clearError(state) {
       state.error = null;
     },
+    setRiskAssessment(state, action) {
+      state.severity = action.payload.severity ?? null;
+      state.suggestedNextAction = action.payload.suggested_next_action ?? null;
+      state.initialRiskAssessment = action.payload.initial_risk_assessment ?? null;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -174,6 +179,6 @@ const complaintSlice = createSlice({
   },
 });
 
-export const { setFormField, resetForm, setCurrentComplaint, clearError } =
+export const { setFormField, resetForm, setCurrentComplaint, clearError, setRiskAssessment } =
   complaintSlice.actions;
 export default complaintSlice.reducer;
