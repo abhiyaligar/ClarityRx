@@ -111,7 +111,7 @@ Do NOT include fields that remain unchanged."""
 
 
 async def risk_assessment_node(state: dict[str, Any]) -> dict[str, Any]:
-    form_data = {**state.get("form_data", {}), **state.get("extracted_entities", {})}
+    form_data = {**state.get("form_data", {}), **(state.get("extracted_entities") or {})}
 
     system_prompt = f"""You are a Pharma QA Risk Assessor. Analyze the complaint details and return a JSON with:
 
