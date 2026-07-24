@@ -208,8 +208,3 @@ The React frontend application will launch at [http://localhost:3000](http://loc
 - 🎨 [Frontend Architecture & UI (frontend-architecture.md)](file:///c:/Users/91974/Desktop/Auto_complaint/docs/frontend-architecture.md)
 - 🤖 [AI Agent Architecture (ai-agent-architecture.md)](file:///c:/Users/91974/Desktop/Auto_complaint/docs/ai-agent-architecture.md)
 
----
-
-## 🛡️ Regulatory & Security Notice
-
-This application is designed to comply with **FDA 21 CFR Part 11** guidelines for electronic records and signatures. All state-changing actions are logged immutably in the `audit_logs` table. Database schema changes must be performed exclusively via **Alembic migrations**.
